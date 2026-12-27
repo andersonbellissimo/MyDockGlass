@@ -74,7 +74,7 @@ namespace DockMac
 
         void LoadPins()
         {
-            if (Cfg.Fresh) { Cfg.Pins.AddRange(Defaults.Where(i => Shell.InAppsFolder(i) && !Shell.Dead(i))); Cfg.Save(); }
+            if (Cfg.Fresh) { Cfg.Pins.AddRange(Defaults.Where(i => Shell.InAppsFolder(i) && !Shell.Dead(i))); Cfg.Set("iniciado", true); }
             items.Add(Make(Kind.Pad, "@pad", "Launchpad"));
             foreach (string id in Cfg.Pins) if (Shell.Exists(id) && !Shell.Dead(id)) { DockItem d = Make(Kind.App, id, null); d.Pinned = true; items.Add(d); }
             items.Add(Make(Kind.Sep, "@sep1", "")); items.Add(Make(Kind.Sep, "@sep2", ""));

@@ -233,162 +233,6 @@ namespace DockMac
         }
     }
 
-    // ================================================================== Launchpad
-    public class Launchpad : Window
-    {
-        const int Cols = 7, Rows = 5;
-        public readonly Grid Root = new Grid(); readonly Grid stage = new Grid { RenderTransformOrigin = new Point(.5, .5) };
-        readonly ScaleTransform zoom = new ScaleTransform(1, 1); readonly Glass glass = new Glass();
-        readonly UniformGrid grid = new UniformGrid { Columns = Cols, Rows = Rows };
-        readonly StackPanel dots = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-        readonly TextBox box = new TextBox(); readonly TextBlock hint = Ui.Text("Buscar", 14, false), empty = Ui.Text("Nenhum app encontrado", 18, false);
-        List<AppEntry> apps = new List<AppEntry>(); int page; bool open; int gen;
-
-        public Launchpad() : this(true) { }
-        public Launchpad(bool load)
-        {
-            Title = "Launchpad"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; Background = Brushes.Transparent;
-            ShowInTaskbar = false; Topmost = true; Content = Root;
-            Root.Children.Add(new Border { Background = Ui.Brush("#33000000"), IsHitTestVisible = false }); Root.Children.Add(stage); stage.RenderTransform = zoom;
-            stage.RowDefinitions.Add(new RowDefinition { Height = new GridLength(96) }); stage.RowDefinitions.Add(new RowDefinition()); stage.RowDefinitions.Add(new RowDefinition { Height = new GridLength(168) });
-
-            box.Background = Brushes.Transparent; box.BorderThickness = new Thickness(0); box.Foreground = Brushes.White; box.CaretBrush = Brushes.White; box.FontSize = 14; box.FontFamily = Ui.Font; box.VerticalContentAlignment = VerticalAlignment.Center;
-            System.Windows.Automation.AutomationProperties.SetName(box, "Buscar apps");
-            DockPanel sp = new DockPanel(); TextBlock lens = Ui.Glyph("\uE721", 13); lens.Margin = new Thickness(11, 0, 7, 0); sp.Children.Add(lens);
-            Grid tg = new Grid(); hint.Opacity = .6; hint.Margin = new Thickness(3, 0, 0, 1); hint.IsHitTestVisible = false; tg.Children.Add(hint); tg.Children.Add(box); sp.Children.Add(tg);
-            stage.Children.Add(new Border { Width = 270, Height = 34, CornerRadius = new CornerRadius(9), Background = Ui.Brush("#2EFFFFFF"), BorderBrush = Ui.Brush("#40FFFFFF"), BorderThickness = new Thickness(1), Child = sp, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center });
-            grid.Margin = new Thickness(130, 26, 130, 0); Grid.SetRow(grid, 1); stage.Children.Add(grid);
-            empty.HorizontalAlignment = HorizontalAlignment.Center; empty.Opacity = .7; empty.Visibility = Visibility.Collapsed; Grid.SetRow(empty, 1); stage.Children.Add(empty);
-            dots.VerticalAlignment = VerticalAlignment.Top; dots.Margin = new Thickness(0, 4, 0, 0); Grid.SetRow(dots, 2); stage.Children.Add(dots);
-
-            box.TextChanged += delegate { hint.Visibility = box.Text.Length == 0 ? Visibility.Visible : Visibility.Hidden; page = 0; Fill(); };
-            PreviewKeyDown += OnKey;
-            MouseWheel += delegate(object s, MouseWheelEventArgs e) { Go(e.Delta < 0 ? 1 : -1); };
-            Root.MouseLeftButtonUp += delegate { Dismiss(); };
-            Deactivated += delegate { IntPtr f = N.GetForegroundWindow(); Lost = prog.ToString("0.00") + " " + N.ClassOf(f) + (WinList.IsOurs(f) ? " (DockMac)" : ""); if (Program.Dock == null || ContextOpen == 0) Dismiss(); };
-            SourceInitialized += delegate { N.MakeOverlay(this, false); N.GpuAlpha(this); };
-            if (load) Reset();
-        }
-        int ContextOpen; public string Lost = ""; public bool Opened { get { return open; } }
-
-        // Le os apps instalados em segundo plano, para abrir na hora.
-        public void Reset()
-        {
-            int g = ++gen; bool tile = Cfg.On("tiles", true);
-            Thread t = new Thread(delegate()
-            {
-                try
-                {
-                    List<AppEntry> l = Shell.AllApps();
-                    foreach (AppEntry a in l) { if (g != gen) return; a.Icon = Shell.Icon(a.Id, tile); }
-                    Dispatcher.BeginInvoke(new Action(delegate { if (g == gen) { apps = l; Fill(); if (!warm) Warm(); } }));
-                }
-                catch (Exception ex) { Program.Log(ex); }
-            });
-            t.SetApartmentState(ApartmentState.STA); t.IsBackground = true; t.Priority = ThreadPriority.BelowNormal; t.Start();
-        }
-        public void LoadNow() { apps = Shell.AllApps(); foreach (AppEntry a in apps) a.Icon = Shell.Icon(a.Id, true); Fill(); Backdrop(16 / 9.0); }
-
-        List<AppEntry> Found()
-        {
-            string q = box.Text.Trim(); if (q.Length == 0) return apps;
-            CompareInfo c = CultureInfo.CurrentCulture.CompareInfo; CompareOptions o = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
-            return apps.Where(a => c.IndexOf(a.Name, q, o) >= 0).OrderBy(a => c.IsPrefix(a.Name, q, o) ? 0 : 1).ToList();
-        }
-        void Go(int d) { int max = Math.Max(0, (Found().Count - 1) / (Cols * Rows)), to = Math.Max(0, Math.Min(max, page + d)); if (to != page) { page = to; Fill(); Slide(d * 60); } }
-        void Fill()
-        {
-            List<AppEntry> f = Found(); grid.Children.Clear(); dots.Children.Clear();
-            empty.Text = apps.Count == 0 ? "Carregando apps…" : "Nenhum app encontrado"; empty.Visibility = f.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            bool first = box.Text.Trim().Length > 0;
-            foreach (AppEntry a in f.Skip(page * Cols * Rows).Take(Cols * Rows)) { grid.Children.Add(Cell(a, first)); first = false; }
-            int pages = (f.Count + Cols * Rows - 1) / (Cols * Rows);
-            if (pages > 1) for (int i = 0; i < pages; i++)
-                {
-                    int n = i; Border hit = new Border { Background = Ui.Brush("#01000000"), Padding = new Thickness(6), Child = new Ellipse { Width = 7, Height = 7, Fill = Brushes.White, Opacity = i == page ? 1 : .35 } };
-                    hit.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; Go(n - page); }; dots.Children.Add(hit);
-                }
-        }
-        FrameworkElement Cell(AppEntry a, bool selected)
-        {
-            StackPanel p = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Width = 128 };
-            Image im = new Image { Source = a.Icon, Width = 68, Height = 68 }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality); p.Children.Add(im);
-            TextBlock t = Ui.Text(a.Name, 13, false); t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextAlignment = TextAlignment.Center; t.Margin = new Thickness(4, 6, 4, 0); p.Children.Add(t);
-            Border b = new Border { Child = p, CornerRadius = new CornerRadius(14), Padding = new Thickness(0, 8, 0, 8), Background = selected ? Ui.Brush("#33FFFFFF") : Ui.Brush("#01000000"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, ToolTip = a.Name };
-            System.Windows.Automation.AutomationProperties.SetName(b, a.Name);
-            b.MouseEnter += delegate { b.Background = Ui.Brush("#26FFFFFF"); }; b.MouseLeave += delegate { b.Background = selected ? Ui.Brush("#33FFFFFF") : Ui.Brush("#01000000"); };
-            b.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; Run(a); };
-            b.MouseRightButtonUp += delegate(object s, MouseButtonEventArgs e)
-            {
-                e.Handled = true; ContextMenu m = Ui.Menu(); Ui.Item(m, "Abrir", delegate { Run(a); }); Ui.Item(m, "Adicionar ao Dock", delegate { Program.Dock.Pin(a.Id); });
-                ContextOpen++; m.Closed += delegate { ContextOpen--; }; m.PlacementTarget = b; m.IsOpen = true;
-            };
-            return b;
-        }
-        void Run(AppEntry a) { Dismiss(); Shell.Launch(a.Id); }
-        void OnKey(object s, KeyEventArgs e)
-        {
-            if (e.Key == Key.Escape) { e.Handled = true; if (box.Text.Length > 0) box.Clear(); else Dismiss(); }
-            else if (e.Key == Key.Enter) { e.Handled = true; AppEntry a = Found().FirstOrDefault(); if (a != null && box.Text.Trim().Length > 0) Run(a); }
-            else if (e.Key == Key.PageDown || (e.Key == Key.Right && box.Text.Length == 0)) { e.Handled = true; Go(1); }
-            else if (e.Key == Key.PageUp || (e.Key == Key.Left && box.Text.Length == 0)) { e.Handled = true; Go(-1); }
-        }
-        // Troca de pagina: desliza e clareia.
-        void Slide(double dx)
-        {
-            CubicEase ez = new CubicEase { EasingMode = EasingMode.EaseOut }; Duration d = TimeSpan.FromMilliseconds(260); TranslateTransform tr = new TranslateTransform(); grid.RenderTransform = tr;
-            grid.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, d) { EasingFunction = ez }); tr.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(dx, 0, d) { EasingFunction = ez });
-        }
-
-        // Abrir e fechar usam um unico valor (0 a 1) para o fundo e os icones, entao nada aparece antes da hora.
-        // Se o usuario clicar no meio do caminho, a animacao volta de onde estava.
-        double prog, goal; bool moving, warm; int rest; TimeSpan prev; public readonly List<double> Frames = new List<double>();
-        const double InTime = .32, OutTime = .24;
-        void Pose()
-        {
-            double e = prog * prog * (3 - 2 * prog); Root.Opacity = e;
-            zoom.ScaleX = zoom.ScaleY = 1 + .14 * (1 - e);
-        }
-        void Animate(double to)
-        {
-            goal = to; rest = 0; if (moving) return;
-            moving = true; prev = TimeSpan.Zero; stage.CacheMode = new BitmapCache(VisualTreeHelperDpi()); CompositionTarget.Rendering += Step;
-        }
-        double VisualTreeHelperDpi() { PresentationSource s = PresentationSource.FromVisual(this); return s == null ? 1.25 : s.CompositionTarget.TransformToDevice.M11; }
-        void Step(object s, EventArgs a)
-        {
-            TimeSpan now = ((RenderingEventArgs)a).RenderingTime; if (now == prev) return;
-            double dt = prev == TimeSpan.Zero ? 0 : (now - prev).TotalSeconds; prev = now; if (dt > 0) Frames.Add(dt * 1000);
-            dt = Math.Min(dt, .034); // um quadro atrasado nao faz a animacao pular
-            if (prog != goal) { prog = goal > prog ? Math.Min(1, prog + dt / InTime) : Math.Max(0, prog - dt / OutTime); Pose(); return; }
-            if (rest++ < 1) return; // garante que o ultimo quadro foi desenhado
-            CompositionTarget.Rendering -= Step; moving = false; stage.CacheMode = null;
-            if (goal > 0) return;
-            Hide(); if (page != 0 || box.Text.Length > 0) { page = 0; box.Clear(); Fill(); } // ja deixa pronto para a proxima vez
-        }
-        void Backdrop(double aspect) { if (glass.Refresh(aspect) || Root.Background == null) Root.Background = glass.Brush != null ? (Brush)glass.Brush : Ui.Brush("#26262B"); }
-        IntPtr Fit()
-        {
-            MONITORINFO m = N.Primary(); IntPtr h = new WindowInteropHelper(this).EnsureHandle(); double k = HwndSource.FromHwnd(h).CompositionTarget.TransformToDevice.M11;
-            if (Width != m.Mon.W / k || Height != m.Mon.H / k) { Left = m.Mon.L / k; Top = m.Mon.T / k; Width = m.Mon.W / k; Height = m.Mon.H / k; }
-            Backdrop((double)m.Mon.W / m.Mon.H); return h;
-        }
-        // Monta a janela uma vez, invisivel, para o primeiro clique ja ser suave.
-        void Warm()
-        {
-            warm = true; if (open || IsVisible) return;
-            Fit(); prog = 0; Pose(); ShowActivated = false; Show(); ShowActivated = true; Animate(0);
-        }
-        public void Toggle()
-        {
-            if (open) { Dismiss(); return; }
-            open = true; warm = true; IntPtr h = Fit(); if (!moving) { prog = 0; Pose(); }
-            if (!IsVisible) Show();
-            Activate(); N.SetForegroundWindow(h); box.Focus(); Program.Dock.Raise(); Animate(1);
-        }
-        public void Dismiss() { if (!open) return; open = false; Animate(0); }
-    }
-
     // ================================================================== Imagens de teste (DockMac.exe --render pasta)
     public static class SelfTest
     {
@@ -397,7 +241,7 @@ namespace DockMac
             Directory.CreateDirectory(dir);
             DockWindow d = new DockWindow(); d.Content = null; d.Pose(.42, true); Shot(d.Root, 1536, 230, System.IO.Path.Combine(dir, "dock.png"));
             TopBar b = new TopBar(); b.Tick(); b.Content = null; Shot(b.Root, 1536, 28, System.IO.Path.Combine(dir, "barra.png"));
-            Launchpad l = new Launchpad(false); l.LoadNow(); l.Content = null; Shot(l.Root, 1536, 864, System.IO.Path.Combine(dir, "launchpad.png"));
+            Launchpad l = new Launchpad(false); l.LoadNow(); l.Content = null; File.WriteAllLines(System.IO.Path.Combine(dir, "apps.txt"), l.Apps.Select(x => (l.Visible(x) ? "mostra  " : "oculta  ") + x.Name + "  |  " + (x.Target.Length > 0 ? x.Target : x.Id)).ToArray()); Shot(l.Root, 1536, 864, System.IO.Path.Combine(dir, "launchpad.png"));
             SettingsWindow w = new SettingsWindow(); w.Content = null; for (int i = 0; i < 5; i++) { w.Go(i); Panel o = w.Root.Parent as Panel; if (o != null) o.Children.Clear(); Shot(w.Root, 760, 540, System.IO.Path.Combine(dir, "ajustes" + i + ".png")); }
         }
         // Percorre as funcoes com um cursor simulado, sem tocar no mouse. Nao salva nada na configuracao.
@@ -425,6 +269,36 @@ namespace DockMac
             DispatcherTimer t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(750) };
             t.Tick += delegate { if (q.Count == 0) { t.Stop(); return; } try { q.Dequeue()(); } catch (Exception ex) { log.Add("ERRO " + ex); } }; t.Start();
         }
+        static void Play(Queue<Action> q, List<string> log, Func<bool> ready)
+        {
+            DispatcherTimer t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) }; bool go = false;
+            t.Tick += delegate { if (!go && !(go = ready())) return; if (q.Count == 0) { t.Stop(); return; } try { q.Dequeue()(); } catch (Exception ex) { log.Add("ERRO " + ex); } }; t.Start();
+        }
+        // Cria, renomeia e altera uma pasta do Launchpad com gestos simulados.
+        public static void DemoFolders(string dir)
+        {
+            Directory.CreateDirectory(dir); List<string> log = new List<string>(); Queue<Action> q = new Queue<Action>(); Launchpad p = Program.Pad; string a = "Calculadora", b = "Bloco de notas", c = "Câmera"; Point free = new Point(768, 20);
+            q.Enqueue(delegate { p.IsHitTestVisible = Program.Dock.IsHitTestVisible = false; p.Toggle(); }); // o mouse de verdade nao interfere no teste
+            q.Enqueue(delegate { p.DemoDrag(a, p.Spot(b)); });
+            q.Enqueue(delegate { Grab(dir, "p1-arrastando"); p.Release(p.Spot(b)); log.Add("criada: " + p.Summary); });
+            q.Enqueue(delegate { Grab(dir, "p2-nomeando"); p.DemoName("Escritório"); });
+            q.Enqueue(delegate { Point s = p.Spot("Escritório"); p.DemoDrag(c, s); p.Release(s); log.Add("nome e terceiro app: " + p.Summary); });
+            q.Enqueue(delegate { Grab(dir, "p3-grade"); p.DemoOpen("Escritório"); });
+            q.Enqueue(delegate { Grab(dir, "p4-aberta"); p.DemoDrag(a, free); });
+            q.Enqueue(delegate { p.Release(free); log.Add("calculadora tirada: " + p.Summary); log.Add("gravado como: " + string.Join(" ; ", Cfg.Folders.ToArray())); });
+            q.Enqueue(delegate { log.Add("continua aberto: " + p.Opened); p.Dismiss(); });
+            q.Enqueue(delegate { File.WriteAllLines(System.IO.Path.Combine(dir, "pastas.txt"), log.ToArray()); Program.Quit(); });
+            Play(q, log, delegate { return p.Apps.Count > 0; });
+        }
+        // Liga a opcao de inicio pela propria janela de ajustes. So roda com DOCKMAC_RAIZ definido.
+        public static void DemoStart()
+        {
+            Queue<Action> q = new Queue<Action>(); SettingsWindow w = null;
+            q.Enqueue(delegate { w = SettingsWindow.Open(); w.Go(4); });
+            q.Enqueue(delegate { w.Find<CheckBox>(0).IsChecked = true; });
+            Play(q, new List<string>(), delegate { return true; });
+        }
+
         // Mede a suavidade do Launchpad e aciona os controles dos ajustes. Tambem nao salva nada.
         public static void DemoSettings(string dir)
         {
@@ -445,11 +319,6 @@ namespace DockMac
             q.Enqueue(delegate { frames("abrir"); Program.Pad.Dismiss(); });
             q.Enqueue(delegate { frames("fechar"); Program.Pad.Toggle(); });
             q.Enqueue(delegate { frames("abrir de novo"); Grab(dir, "launchpad-real"); Program.Pad.Dismiss(); });
-            for (int i = 1; i <= 6; i++)
-            {
-                int n = i; q.Enqueue(delegate { Program.Pad.Lost = ""; Program.Pad.Toggle(); });
-                q.Enqueue(delegate { log.Add("ciclo " + n + ": continua aberto = " + Program.Pad.Opened + "  " + Program.Pad.Lost); Program.Pad.Dismiss(); });
-            }
             q.Enqueue(delegate { eye.Start(); Program.Pad.Frames.Clear(); });
             q.Enqueue(delegate { t0 = sw.ElapsedMilliseconds; Program.Pad.Toggle(); });
             q.Enqueue(delegate { frames("abrir com sensor"); t1 = sw.ElapsedMilliseconds; Program.Pad.Dismiss(); });

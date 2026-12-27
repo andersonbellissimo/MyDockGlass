@@ -207,20 +207,20 @@ namespace DockMac
     public static class Cfg
     {
         static readonly Dictionary<string, string> map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        public static List<string> Pins = new List<string>();
+        public static List<string> Pins = new List<string>(), Folders = new List<string>(), Hidden = new List<string>();
         public static bool Fresh = true;
-        static string file = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dock.ini");
+        public static string file = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dock.ini");
 
         public static void Load()
         {
             if (!File.Exists(file)) return;
-            Fresh = false;
             foreach (string line in File.ReadAllLines(file, Encoding.UTF8))
             {
                 int i = line.IndexOf('='); if (i <= 0) continue;
                 string k = line.Substring(0, i).Trim(), v = line.Substring(i + 1).Trim();
-                if (k == "pin") Pins.Add(v); else map[k] = v;
+                if (k == "pin") Pins.Add(v); else if (k == "pasta") Folders.Add(v); else if (k == "oculto") Hidden.Add(v); else map[k] = v;
             }
+            Fresh = Pins.Count == 0 && !On("iniciado", false);
         }
         public static void Save()
         {
@@ -228,7 +228,7 @@ namespace DockMac
             try
             {
                 List<string> o = map.Select(k => k.Key + "=" + k.Value).ToList();
-                o.AddRange(Pins.Select(p => "pin=" + p));
+                o.AddRange(Pins.Select(p => "pin=" + p)); o.AddRange(Folders.Select(p => "pasta=" + p)); o.AddRange(Hidden.Select(p => "oculto=" + p));
                 File.WriteAllLines(file, o.ToArray(), Encoding.UTF8);
             }
             catch (Exception ex) { Program.Log(ex); }
@@ -249,7 +249,7 @@ namespace DockMac
     }
 
     // ------------------------------------------------------------------ Apps e icones
-    public class AppEntry { public string Id, Name; public BitmapSource Icon; }
+    public class AppEntry { public string Id, Name, Target; public bool System; public BitmapSource Icon; }
 
     public static class Shell
     {
@@ -292,6 +292,13 @@ namespace DockMac
         // Atalho que sobrou de um programa ja removido.
         public static bool Dead(string id)
         {
+            if (id.StartsWith("uplay://launch/"))
+            {
+                string d = Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Ubisoft\Launcher\Installs\" + id.Split((char)47)[3], "InstallDir", null) as string;
+                return d == null || !Directory.Exists(d);
+            }
+            if (id.StartsWith("steam://rungameid/"))
+                return !1.Equals(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam\Apps\" + id.Split((char)47)[3], "Installed", null));
             string t = TargetOf(id);
             return t.Length > 3 && t[1] == ':' && !File.Exists(t) && !Directory.Exists(t);
         }
@@ -311,6 +318,15 @@ namespace DockMac
             try { Process.Start(new ProcessStartInfo(cmd) { UseShellExecute = true }); } catch (Exception ex) { Program.Log(ex); }
         }
 
+        static readonly string[] Docs = { ".url", ".pdf", ".htm", ".html", ".chm", ".txt", ".rtf" };
+        // Ferramentas internas do Windows e atalhos de console: existem, mas nao sao programas que alguem procura no dia a dia.
+        static bool IsSystem(string id, string target)
+        {
+            string win = (Environment.GetEnvironmentVariable("WINDIR") ?? "").ToLowerInvariant() + "\\";
+            if (id == "Microsoft.Windows.Explorer" || id == "Microsoft.Windows.ControlPanel") return false;
+            return target.StartsWith(win) || id.StartsWith("MicrosoftWindows.") || (id.StartsWith("Microsoft.Windows.") && !id.Contains("!"));
+        }
+
         public static List<AppEntry> AllApps()
         {
             List<AppEntry> list = new List<AppEntry>();
@@ -321,7 +337,9 @@ namespace DockMac
                 if (l.StartsWith("http") || new[] { ".url", ".pdf", ".htm", ".html", ".chm" }.Any(e => l.EndsWith(e))) continue;
                 if (nm.StartsWith("uninstall") || nm.StartsWith("desinstalar") || nm.Contains("documentation") || nm.Contains("release notes")) continue;
                 if (Dead(id)) continue;
-                list.Add(new AppEntry { Id = id, Name = name });
+                string target = TargetOf(id), tl = target.ToLowerInvariant();
+                if (Directory.Exists(target) || Docs.Any(e => tl.EndsWith(e))) continue; // pastas e documentos nao sao programas
+                list.Add(new AppEntry { Id = id, Name = name, Target = target, System = IsSystem(id, tl) });
             }
             StringComparer c = StringComparer.Create(CultureInfo.CurrentCulture, true);
             return list.OrderBy(a => a.Name, c).ToList();
@@ -357,8 +375,16 @@ namespace DockMac
         public static BitmapSource Icon(string id, bool tile)
         {
             BitmapSource r = null;
-            try { r = Raw(id, 256); } catch (Exception ex) { Program.Log(ex); }
+            try { r = Raw(id, 256); if (r != null && Sparse(r)) r = Raw(id, 48) ?? r; } catch (Exception ex) { Program.Log(ex); }
             return Compose(r, tile);
+        }
+
+        // Programas antigos so tem icone pequeno, que o Windows devolve perdido no meio de um quadro de 256 px.
+        static bool Sparse(BitmapSource s)
+        {
+            FormatConvertedBitmap c = new FormatConvertedBitmap(s, PixelFormats.Bgra32, null, 0); int w = c.PixelWidth, h = c.PixelHeight, n = 0; byte[] px = new byte[w * h * 4]; c.CopyPixels(px, w * 4, 0);
+            for (int i = 3; i < px.Length; i += 4) if (px[i] > 128) n++;
+            return n < w * h * .08;
         }
 
         // Padroniza o icone: recorta sobras e coloca em um bloco arredondado, como no macOS.
@@ -527,6 +553,13 @@ namespace DockMac
             APPBARDATA s = Data(); s.lParam = new IntPtr(st); N.SHAppBarMessage(10, ref s);
             hidden = false; Cfg.Set("taskbarOriginal", "");
         }
+        // Ao desligar o PC no modo "no lugar da barra", ela fica em ocultar-automatico: assim nao aparece antes do DockMac no proximo inicio.
+        // Se o DockMac nao abrir, basta encostar o mouse embaixo que ela aparece.
+        public static void EndSession()
+        {
+            if (!Program.Replacing) { Restore(); return; }
+            foreach (IntPtr h in Bars()) N.ShowWindow(h, 8);
+        }
         public static void Apply() { if (Cfg.On("hidetaskbar", false)) Hide(); else Restore(); }
     }
 
@@ -633,20 +666,57 @@ namespace DockMac
             try { File.AppendAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "erros.log"), DateTime.Now + "  " + ex + "\r\n"); } catch { }
         }
 
-        static string StartupLink { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "DockMac.lnk"); } }
+        // ---- inicio com o Windows
+        // O programa se copia para uma pasta fixa do usuario, porque a pasta de onde foi aberto pode ser movida ou apagada.
+        static readonly string TestRoot = Environment.GetEnvironmentVariable("DOCKMAC_RAIZ"); // so para testes: nao mexe na inicializacao de verdade
+        static string InstallDir { get { return TestRoot != null ? Path.Combine(TestRoot, "Programs", "DockMac") : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "DockMac"); } }
+        static string StartupLink { get { return Path.Combine(TestRoot ?? Environment.GetFolderPath(Environment.SpecialFolder.Startup), "DockMac.lnk"); } }
+        static string Exe { get { return System.Reflection.Assembly.GetExecutingAssembly().Location; } }
+        static string InstalledExe { get { return Path.Combine(InstallDir, "DockMac.exe"); } }
+        static bool Installed { get { return string.Equals(Path.GetFullPath(Exe), Path.GetFullPath(InstalledExe), StringComparison.OrdinalIgnoreCase); } }
+        const string Approved = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder";
+        static bool ending;
+
         public static bool AutoStart
         {
-            get { return File.Exists(StartupLink); }
+            get
+            {
+                if (!File.Exists(StartupLink)) return false;
+                byte[] b = TestRoot != null ? null : Microsoft.Win32.Registry.GetValue(Approved, "DockMac.lnk", null) as byte[];
+                return b == null || b.Length == 0 || (b[0] & 1) == 0; // impar = desativado no Gerenciador de Tarefas
+            }
             set
             {
                 if (!value) { File.Delete(StartupLink); return; }
-                dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-                dynamic l = sh.CreateShortcut(StartupLink);
-                l.TargetPath = System.Reflection.Assembly.GetExecutingAssembly().Location;
-                l.WorkingDirectory = AppDomain.CurrentDomain.BaseDirectory; l.Save();
+                Install(true); if (!Installed) Relaunch();
             }
         }
-
+        public static bool Replacing { get { return AutoStart && Cfg.On("hidetaskbar", false); } }
+        public static void Replace(bool on)
+        {
+            Cfg.Set("hidetaskbar", on); Taskbar.Apply(); if (Dock != null) Dock.Reload(false);
+            AutoStart = on;
+        }
+        static void Install(bool withConfig)
+        {
+            if (!Installed)
+            {
+                Directory.CreateDirectory(InstallDir); File.Copy(Exe, InstalledExe, true);
+                string ini = Path.Combine(InstallDir, "dock.ini"); if (File.Exists(Cfg.file) && (withConfig || !File.Exists(ini))) File.Copy(Cfg.file, ini, true);
+            }
+            dynamic sh = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")); dynamic l = sh.CreateShortcut(StartupLink);
+            l.TargetPath = InstalledExe; l.WorkingDirectory = InstallDir; l.Description = "DockMac"; l.Save();
+            if (TestRoot == null) using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(Approved.Substring(18), true)) if (k != null) k.DeleteValue("DockMac.lnk", false);
+        }
+        static void Start(string args) { Process.Start(new ProcessStartInfo(InstalledExe, args) { UseShellExecute = false, WorkingDirectory = InstallDir }); }
+        static void Relaunch() { Start("--trocar " + Process.GetCurrentProcess().Id); Quit(); }
+        // DockMac.exe --instalar: instala ou atualiza, mantendo os ajustes que ja existem na pasta fixa.
+        static int InstallNow()
+        {
+            EventWaitHandle q; if (EventWaitHandle.TryOpenExisting("DockMac.Sair", out q)) q.Set();
+            foreach (Process p in Process.GetProcessesByName("DockMac")) if (p.Id != Process.GetCurrentProcess().Id && !p.WaitForExit(15000)) return 2;
+            Install(false); Cfg.file = Path.Combine(InstallDir, "dock.ini"); Cfg.Load(); Cfg.Set("hidetaskbar", true); Start(""); return 0;
+        }
         public static void ShowBar()
         {
             bool on = Cfg.On("topbar", true);
@@ -657,13 +727,16 @@ namespace DockMac
         [STAThread]
         public static int Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == "--instalar") { try { return InstallNow(); } catch (Exception ex) { Log(ex); return 1; } }
+            bool swapped = args.Length > 1 && args[0] == "--trocar";
+            if (swapped) try { Process.GetProcessById(int.Parse(args[1])).WaitForExit(15000); } catch (ArgumentException) { } // ja saiu
             Cfg.Load();
             Application app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             if (args.Length >= 2 && args[0] == "--render")
             {
                 try { SelfTest.Run(args[1]); return 0; } catch (Exception ex) { Log(ex); return 1; }
             }
-            Cfg.ReadOnly = args.Length >= 2 && args[0] == "--demo";
+            Cfg.ReadOnly = args.Length >= 2 && args[0] == "--demo" && !(args.Length > 2 && args[2] == "inicio" && TestRoot != null);
             bool first; Mutex mx = new Mutex(true, "DockMac.Instancia", out first);
             EventWaitHandle quit = new EventWaitHandle(false, EventResetMode.AutoReset, "DockMac.Sair"), show = new EventWaitHandle(false, EventResetMode.AutoReset, "DockMac.Ajustes");
             bool wantQuit = args.Length > 0 && args[0] == "--sair";
@@ -679,12 +752,13 @@ namespace DockMac
                 Dock = new DockWindow(); Dock.Show();
                 ShowBar();
                 Pad = new Launchpad();
-                if (args.Length >= 2 && args[0] == "--demo") { if (args.Length > 2) SelfTest.DemoSettings(args[1]); else SelfTest.Demo(args[1]); }
+                if (args.Length >= 2 && args[0] == "--demo") { if (args.Length < 3) SelfTest.Demo(args[1]); else if (args[2] == "pastas") SelfTest.DemoFolders(args[1]); else if (args[2] == "inicio") SelfTest.DemoStart(); else SelfTest.DemoSettings(args[1]); }
+                if (swapped) SettingsWindow.Open().Go(4);
             };
-            app.SessionEnding += delegate { Taskbar.Restore(); };
+            app.SessionEnding += delegate { ending = true; Taskbar.EndSession(); };
             app.Run();
             if (Bar != null) Bar.Unregister();
-            Taskbar.Restore();
+            if (!ending) Taskbar.Restore();
             GC.KeepAlive(mx);
             return 0;
         }

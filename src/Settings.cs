@@ -170,6 +170,7 @@ namespace DockMac
             {
                 Card(null);
                 Switch("Ícones no formato do Mac", "Coloca todos os ícones em blocos arredondados iguais.", "tiles", true, delegate { Program.Dock.Reload(true); Program.Pad.Reset(); });
+                Switch("Ferramentas do sistema no Launchpad", "Mostra também utilitários internos do Windows e apps que você ocultou. A busca sempre encontra todos.", "allapps", false, delegate { Program.Pad.Fill(); });
                 Switch("Fundo de vidro", "Usa as cores do papel de parede, desfocadas. Desligado, o fundo fica cinza.", "blur", true, delegate { Program.Dock.Reload(false); });
             }
             else if (section == 3)
@@ -183,8 +184,9 @@ namespace DockMac
             else
             {
                 Card(null);
-                Switch("Iniciar com o Windows", "Abre o DockMac quando você entra no computador.", Program.AutoStart, delegate(bool v) { Program.AutoStart = v; });
-                Row("Restaurar ajustes de fábrica", "Mantém os apps que você fixou.", Push("Restaurar…", delegate
+                Switch("Abrir com o Windows no lugar da barra", "Ao ligar o computador, o DockMac já aparece e a barra convencional fica escondida.", Program.Replacing, delegate(bool v) { Program.Replace(v); Dispatcher.BeginInvoke(new Action(Refill)); });
+                Switch("Iniciar com o Windows", "Só abre o DockMac, sem mexer na barra convencional.", Program.AutoStart, delegate(bool v) { Program.AutoStart = v; Dispatcher.BeginInvoke(new Action(Refill)); });
+                Row("Restaurar ajustes de fábrica", "Mantém os apps fixados e as pastas do Launchpad.", Push("Restaurar…", delegate
                 {
                     if (MessageBox.Show(this, "Voltar todos os ajustes ao padrão? Os apps fixados continuam no Dock.", "DockMac", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
                     Do(delegate { Cfg.Reset(); Taskbar.Apply(); Program.Dock.Reload(true); Program.ShowBar(); Program.Pad.Reset(); }); Refill();
