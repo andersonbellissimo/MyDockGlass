@@ -1,0 +1,32 @@
+name: Sugerir uma melhoria
+description: Uma ideia para o MyDockGlass
+labels: [enhancement]
+body:
+  - type: textarea
+    id: ideia
+    attributes:
+      label: O que você gostaria de fazer
+      description: Conte a situação em que isso faria diferença, não só a solução.
+    validations:
+      required: true
+  - type: textarea
+    id: hoje
+    attributes:
+      label: Como funciona hoje
+      description: Se a ideia muda algo que já existe, descreva os passos atuais.
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do MyDockGlass
+      description: Aparece em Ajustes > Geral.
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Versão do Windows
+      description: Aperte Win + R e digite winver.
+      placeholder: Windows 11 24H2
+    validations:
+      required: true

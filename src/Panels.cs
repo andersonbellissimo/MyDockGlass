@@ -18,7 +18,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
-namespace DockMac
+namespace MyDockGlass
 {
     // ================================================================== Previas ao vivo das janelas
     public class Preview : Window
@@ -29,7 +29,7 @@ namespace DockMac
 
         public Preview()
         {
-            Title = "DockMac previas"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; ShowActivated = false; Topmost = true;
+            Title = "MyDockGlass previas"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; ShowActivated = false; Topmost = true;
             Background = Ui.Brush("#242428"); Content = row; Left = Top = -4000; Width = Height = 100;
             SourceInitialized += delegate
             {
@@ -103,7 +103,7 @@ namespace DockMac
 
         public TopBar()
         {
-            Title = "DockMac barra"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; AllowsTransparency = true; Background = Brushes.Transparent;
+            Title = "MyDockGlass barra"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; AllowsTransparency = true; Background = Brushes.Transparent;
             ShowInTaskbar = false; ShowActivated = false; Topmost = true; Height = HeightDip; Content = Root; FontFamily = Ui.Font;
 
             Border logo = Btn(Ui.Glyph("\uE977", 14), "Menu do sistema", null); logo.MouseLeftButtonUp += delegate { Popup2(SystemMenu(), logo); };
@@ -111,7 +111,7 @@ namespace DockMac
             Left2(logo, 6); Left2(name, 0);
 
             Right2(Btn(clock, "Notificações e calendário", delegate { N.Keys(0x5B, 0x4E); }), 6);
-            Right2(Btn(Ui.Glyph("\uE9E9", 14), "Central de Controle", delegate { N.Keys(0x5B, 0x41); }), 0);
+            Right2(Btn(Ui.Glyph("\uE9E9", 14), "Configurações rápidas", delegate { N.Keys(0x5B, 0x41); }), 0);
             Right2(Btn(Ui.Glyph("\uE721", 13), "Buscar apps", delegate { Program.Pad.Toggle(); }), 0);
             Right2(Btn(net, "Rede", delegate { Shell.Launch2("ms-settings:network"); }), 0);
             StackPanel bp = new StackPanel { Orientation = Orientation.Horizontal }; batText.Margin = new Thickness(0, 0, 5, 0); bp.Children.Add(batText); bp.Children.Add(bat);
@@ -123,7 +123,7 @@ namespace DockMac
             {
                 hwnd = new WindowInteropHelper(this).Handle; N.MakeOverlay(this, true); N.Blur(hwnd, true, 0x8C2A2422);
                 dpi = PresentationSource.FromVisual(this).CompositionTarget.TransformToDevice.M11;
-                callback = N.RegisterWindowMessage("DockMac.AppBar"); taskbarCreated = N.RegisterWindowMessage("TaskbarCreated");
+                callback = N.RegisterWindowMessage("MyDockGlass.AppBar"); taskbarCreated = N.RegisterWindowMessage("TaskbarCreated");
                 HwndSource.FromHwnd(hwnd).AddHook(Hook); Register();
                 timer.Interval = TimeSpan.FromMilliseconds(400); timer.Tick += delegate { try { Tick(); } catch (Exception ex) { Program.Log(ex); } }; timer.Start(); Tick();
             };
@@ -208,7 +208,7 @@ namespace DockMac
             Ui.Item(m, "Sobre este computador", delegate { Shell.Launch2("ms-settings:about"); }); Ui.Sep(m);
             Ui.Item(m, "Configurações do Windows…", delegate { Shell.Launch2("ms-settings:"); });
             Ui.Item(m, "Microsoft Store…", delegate { Shell.Launch2("ms-windows-store:"); });
-            Ui.Item(m, "Ajustes do DockMac…", delegate { SettingsWindow.Open(); }); Ui.Sep(m);
+            Ui.Item(m, "Ajustes do MyDockGlass…", delegate { SettingsWindow.Open(); }); Ui.Sep(m);
             Ui.Item(m, "Gerenciador de Tarefas…", delegate { Shell.Launch2("taskmgr.exe"); });
             Ui.Item(m, "Menu Iniciar do Windows", delegate { N.Keys(0x5B); }); Ui.Sep(m);
             Ui.Item(m, "Repouso", delegate { System.Windows.Forms.Application.SetSuspendState(System.Windows.Forms.PowerState.Suspend, false, false); });
@@ -219,7 +219,7 @@ namespace DockMac
         }
         static void Power(string verb, string args)
         {
-            if (MessageBox.Show("Quer mesmo " + verb + " o computador agora?", "DockMac", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+            if (MessageBox.Show("Quer mesmo " + verb + " o computador agora?", "MyDockGlass", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
                 Process.Start(new ProcessStartInfo("shutdown.exe", args) { CreateNoWindow = true, UseShellExecute = false });
         }
         ContextMenu AppMenu()
@@ -233,7 +233,7 @@ namespace DockMac
         }
     }
 
-    // ================================================================== Imagens de teste (DockMac.exe --render pasta)
+    // ================================================================== Imagens de teste (MyDockGlass.exe --render pasta)
     public static class SelfTest
     {
         public static void Run(string dir)
@@ -241,7 +241,7 @@ namespace DockMac
             Directory.CreateDirectory(dir);
             DockWindow d = new DockWindow(); d.Content = null; d.Pose(.42, true); Shot(d.Root, 1536, 230, System.IO.Path.Combine(dir, "dock.png"));
             TopBar b = new TopBar(); b.Tick(); b.Content = null; Shot(b.Root, 1536, 28, System.IO.Path.Combine(dir, "barra.png"));
-            Launchpad l = new Launchpad(false); l.LoadNow(); l.Content = null; File.WriteAllLines(System.IO.Path.Combine(dir, "apps.txt"), l.Apps.Select(x => (l.Visible(x) ? "mostra  " : "oculta  ") + x.Name + "  |  " + (x.Target.Length > 0 ? x.Target : x.Id)).ToArray()); Shot(l.Root, 1536, 864, System.IO.Path.Combine(dir, "launchpad.png"));
+            AppGrid l = new AppGrid(false); l.LoadNow(); l.Content = null; File.WriteAllLines(System.IO.Path.Combine(dir, "apps.txt"), l.Apps.Select(x => (l.Visible(x) ? "mostra  " : "oculta  ") + x.Name + "  |  " + (x.Target.Length > 0 ? x.Target : x.Id)).ToArray()); Shot(l.Root, 1536, 864, System.IO.Path.Combine(dir, "grade.png"));
             SettingsWindow w = new SettingsWindow(); w.Content = null; for (int i = 0; i < 5; i++) { w.Go(i); Panel o = w.Root.Parent as Panel; if (o != null) o.Children.Clear(); Shot(w.Root, 760, 540, System.IO.Path.Combine(dir, "ajustes" + i + ".png")); }
         }
         // Percorre as funcoes com um cursor simulado, sem tocar no mouse. Nao salva nada na configuracao.
@@ -261,7 +261,7 @@ namespace DockMac
             q.Enqueue(delegate { log.Add("clique 3: " + state()); N.Fake = new POINT(); foreach (WinInfo w in it() == null ? new List<WinInfo>() : it().Windows) N.PostMessage(w.H, 0x10, IntPtr.Zero, IntPtr.Zero); d.DemoMenu(); });
             q.Enqueue(delegate { Grab(dir, "3-menu"); d.Demo.IsOpen = false; });
             q.Enqueue(delegate { log.Add("calculadora saiu do Dock: " + (it() == null || it().Leaving)); Program.Pad.Toggle(); });
-            q.Enqueue(delegate { Grab(dir, "4-launchpad"); Program.Pad.Dismiss(); Cfg.Set("hidetaskbar", true); Taskbar.Apply(); });
+            q.Enqueue(delegate { Grab(dir, "4-grade"); Program.Pad.Dismiss(); Cfg.Set("hidetaskbar", true); Taskbar.Apply(); });
             q.Enqueue(delegate { }); q.Enqueue(delegate { });
             q.Enqueue(delegate { MONITORINFO m = N.Primary(); log.Add("barra do Windows escondida: " + !N.IsWindowVisible(N.FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null)) + ", area util ate " + m.Work.B + " de " + m.Mon.B); Grab(dir, "5-sem-barra"); Cfg.Set("hidetaskbar", false); Taskbar.Apply(); });
             q.Enqueue(delegate { log.Add("barra do Windows voltou: " + N.IsWindowVisible(N.FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Shell_TrayWnd", null)) + ", area util ate " + N.Primary().Work.B); });
@@ -274,10 +274,10 @@ namespace DockMac
             DispatcherTimer t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) }; bool go = false;
             t.Tick += delegate { if (!go && !(go = ready())) return; if (q.Count == 0) { t.Stop(); return; } try { q.Dequeue()(); } catch (Exception ex) { log.Add("ERRO " + ex); } }; t.Start();
         }
-        // Cria, renomeia e altera uma pasta do Launchpad com gestos simulados.
+        // Cria, renomeia e altera uma pasta da grade de apps com gestos simulados.
         public static void DemoFolders(string dir)
         {
-            Directory.CreateDirectory(dir); List<string> log = new List<string>(); Queue<Action> q = new Queue<Action>(); Launchpad p = Program.Pad; string a = "Calculadora", b = "Bloco de notas", c = "Câmera"; Point free = new Point(768, 20);
+            Directory.CreateDirectory(dir); List<string> log = new List<string>(); Queue<Action> q = new Queue<Action>(); AppGrid p = Program.Pad; string a = "Calculadora", b = "Bloco de notas", c = "Câmera"; Point free = new Point(768, 20);
             q.Enqueue(delegate { p.IsHitTestVisible = Program.Dock.IsHitTestVisible = false; p.Toggle(); }); // o mouse de verdade nao interfere no teste
             q.Enqueue(delegate { p.DemoDrag(a, p.Spot(b)); });
             q.Enqueue(delegate { Grab(dir, "p1-arrastando"); p.Release(p.Spot(b)); log.Add("criada: " + p.Summary); });
@@ -290,7 +290,7 @@ namespace DockMac
             q.Enqueue(delegate { File.WriteAllLines(System.IO.Path.Combine(dir, "pastas.txt"), log.ToArray()); Program.Quit(); });
             Play(q, log, delegate { return p.Apps.Count > 0; });
         }
-        // Liga a opcao de inicio pela propria janela de ajustes. So roda com DOCKMAC_RAIZ definido.
+        // Liga a opcao de inicio pela propria janela de ajustes. So roda com MYDOCKGLASS_RAIZ definido.
         public static void DemoStart()
         {
             Queue<Action> q = new Queue<Action>(); SettingsWindow w = null;
@@ -299,7 +299,7 @@ namespace DockMac
             Play(q, new List<string>(), delegate { return true; });
         }
 
-        // Mede a suavidade do Launchpad e aciona os controles dos ajustes. Tambem nao salva nada.
+        // Mede a suavidade da grade de apps e aciona os controles dos ajustes. Tambem nao salva nada.
         public static void DemoSettings(string dir)
         {
             Directory.CreateDirectory(dir); List<string> log = new List<string>(); Queue<Action> q = new Queue<Action>(); DockWindow d = Program.Dock; SettingsWindow w = null;
@@ -318,7 +318,7 @@ namespace DockMac
             q.Enqueue(delegate { Program.Pad.Frames.Clear(); Program.Pad.Toggle(); });
             q.Enqueue(delegate { frames("abrir"); Program.Pad.Dismiss(); });
             q.Enqueue(delegate { frames("fechar"); Program.Pad.Toggle(); });
-            q.Enqueue(delegate { frames("abrir de novo"); Grab(dir, "launchpad-real"); Program.Pad.Dismiss(); });
+            q.Enqueue(delegate { frames("abrir de novo"); Grab(dir, "grade-real"); Program.Pad.Dismiss(); });
             q.Enqueue(delegate { eye.Start(); Program.Pad.Frames.Clear(); });
             q.Enqueue(delegate { t0 = sw.ElapsedMilliseconds; Program.Pad.Toggle(); });
             q.Enqueue(delegate { frames("abrir com sensor"); t1 = sw.ElapsedMilliseconds; Program.Pad.Dismiss(); });

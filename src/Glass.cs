@@ -4,7 +4,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace DockMac
+namespace MyDockGlass
 {
     // Vidro do Dock: o papel de parede desfocado e escurecido, alinhado com a posicao do Dock na tela.
     public class Glass

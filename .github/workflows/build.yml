@@ -1,0 +1,77 @@
+# PR ou botao "Run workflow": compila e guarda o .exe como artefato, sem publicar nada.
+# Tag v1.2.3: publica a release. Tag com sufixo (v1.2.3-teste): cria so um rascunho.
+name: Build
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compilar, conferir a versao e calcular o SHA-256
+        shell: powershell
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          $utf8 = New-Object System.Text.UTF8Encoding($false)
+          $mudancas = [IO.File]::ReadAllText("$PWD\CHANGELOG.md", $utf8).Replace("`r`n", "`n")
+          $versao = if ($env:TAG) { $env:TAG.Substring(1) } else { [regex]::Match($mudancas, '(?m)^## (\S+)').Groups[1].Value }
+
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Versao $versao
+          if ($LASTEXITCODE -ne 0) { throw 'A compilacao falhou.' }
+
+          $numero = $versao.Split('-')[0]
+          $exe = (Get-Item .\MyDockGlass.exe).VersionInfo
+          if ($exe.FileVersion -ne "$numero.0" -or $exe.ProductVersion -ne $versao) { throw "Versao errada no exe: $($exe.FileVersion) / $($exe.ProductVersion)" }
+
+          $secao = [regex]::Match($mudancas, "(?ms)^## $([regex]::Escape($numero))[^\n]*\n(.*?)(?=^## |\z)")
+          if (-not $secao.Success) { throw "O CHANGELOG.md nao tem a secao $numero." }
+
+          $hash = (Get-FileHash .\MyDockGlass.exe -Algorithm SHA256).Hash.ToLower()
+          New-Item -ItemType Directory saida | Out-Null
+          Copy-Item .\MyDockGlass.exe saida
+          [IO.File]::WriteAllText("$PWD\saida\MyDockGlass.exe.sha256", "$hash  MyDockGlass.exe`n", $utf8)
+          [IO.File]::WriteAllText("$PWD\saida\notas.md", $secao.Groups[1].Value.Trim() + "`n`n**SHA-256 do MyDockGlass.exe:** ``$hash```n", $utf8)
+          "MyDockGlass $versao  $hash"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: MyDockGlass
+          path: saida/
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: MyDockGlass
+
+      - name: Criar a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          sha256sum --check MyDockGlass.exe.sha256
+          extra=()
+          if [[ "$TAG" == *-* ]]; then extra=(--draft --prerelease); fi
+          gh release create "$TAG" MyDockGlass.exe MyDockGlass.exe.sha256 \
+            --verify-tag --title "MyDockGlass ${TAG#v}" --notes-file notas.md "${extra[@]}"

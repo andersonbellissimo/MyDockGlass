@@ -14,7 +14,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
-namespace DockMac
+namespace MyDockGlass
 {
     public class PadFolder
     {
@@ -23,8 +23,8 @@ namespace DockMac
         public static PadFolder Parse(string s) { string[] p = s.Split('|'); return new PadFolder { Name = p[0], Ids = p.Skip(1).Where(x => x.Length > 0).ToList() }; }
     }
 
-    // Tela cheia com todos os apps. Pastas funcionam como no iPhone: arraste um app sobre outro.
-    public class Launchpad : Window
+    // Tela cheia com todos os apps. Arraste um app sobre outro para criar uma pasta.
+    public class AppGrid : Window
     {
         class Cell { public AppEntry App; public PadFolder Folder; public Border Box; }
 
@@ -42,11 +42,11 @@ namespace DockMac
         static readonly Dictionary<string, BitmapSource> icons = new Dictionary<string, BitmapSource>();
         int page, gen, menus; bool open; DateTime loaded;
 
-        public Launchpad() : this(true) { }
-        public Launchpad(bool load)
+        public AppGrid() : this(true) { }
+        public AppGrid(bool load)
         {
             folders = Cfg.Folders.Select(PadFolder.Parse).ToList();
-            Title = "Launchpad"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; Background = Brushes.Transparent; ShowInTaskbar = false; Topmost = true; Content = Root;
+            Title = "Grade de apps"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; Background = Brushes.Transparent; ShowInTaskbar = false; Topmost = true; Content = Root;
             Root.Children.Add(new Border { Background = Ui.Brush("#33000000"), IsHitTestVisible = false }); Root.Children.Add(stage); stage.RenderTransform = zoom;
             stage.RowDefinitions.Add(new RowDefinition { Height = new GridLength(96) }); stage.RowDefinitions.Add(new RowDefinition()); stage.RowDefinitions.Add(new RowDefinition { Height = new GridLength(168) });
 
@@ -170,7 +170,7 @@ namespace DockMac
             Ui.Item(to, "Nova pasta…", delegate { PadFolder g = new PadFolder(); folders.Add(g); Put(a.Id, g); Fill(); OpenFolder(g, true); });
             if (now != null) Ui.Item(m, "Tirar da pasta", delegate { Put(a.Id, null); CloseFolder(); Fill(); });
             Ui.Sep(m); bool hid = Cfg.Hidden.Contains(a.Id);
-            Ui.Item(m, hid ? "Voltar a mostrar no Launchpad" : "Ocultar do Launchpad", delegate { if (hid) Cfg.Hidden.Remove(a.Id); else { Cfg.Hidden.Add(a.Id); Put(a.Id, null); } Cfg.Save(); CloseFolder(); Fill(); });
+            Ui.Item(m, hid ? "Voltar a mostrar na grade de apps" : "Ocultar da grade de apps", delegate { if (hid) Cfg.Hidden.Remove(a.Id); else { Cfg.Hidden.Add(a.Id); Put(a.Id, null); } Cfg.Save(); CloseFolder(); Fill(); });
         }
         void FolderMenu(ContextMenu m, PadFolder f)
         {
@@ -268,7 +268,7 @@ namespace DockMac
         // Usado pela demonstracao: posicao de um app ou de uma pasta na tela.
         public Point Spot(string name)
         {
-            UpdateLayout(); Cell c = (shown != null ? inner : cells).First(x => (x.App != null ? x.App.Name : x.Folder.Name) == name); Rect r = Bounds(c.Box); if (r.IsEmpty) throw new InvalidOperationException("Launchpad fechado: " + name); return new Point(r.X + r.Width / 2, r.Y + r.Height / 2);
+            UpdateLayout(); Cell c = (shown != null ? inner : cells).First(x => (x.App != null ? x.App.Name : x.Folder.Name) == name); Rect r = Bounds(c.Box); if (r.IsEmpty) throw new InvalidOperationException("Grade fechada: " + name); return new Point(r.X + r.Width / 2, r.Y + r.Height / 2);
         }
         public void DemoDrag(string app, Point to)
         {

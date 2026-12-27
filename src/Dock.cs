@@ -13,7 +13,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
-namespace DockMac
+namespace MyDockGlass
 {
     public enum Kind { App, Pad, Trash, Sep }
 
@@ -45,7 +45,7 @@ namespace DockMac
 
         public DockWindow()
         {
-            Title = "DockMac"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; AllowsTransparency = true; Background = null;
+            Title = "MyDockGlass"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; AllowsTransparency = true; Background = null;
             ShowInTaskbar = false; ShowActivated = false; Topmost = true; Content = Root; AllowDrop = true; UseLayoutRounding = false;
             bar.BorderThickness = new Thickness(1); bar.BorderBrush = Ui.Brush("#42FFFFFF");
             tip.Background = Ui.Brush("#EB2A2A2E"); tip.BorderBrush = Ui.Brush("#3DFFFFFF"); tip.BorderThickness = new Thickness(1);
@@ -75,7 +75,7 @@ namespace DockMac
         void LoadPins()
         {
             if (Cfg.Fresh) { Cfg.Pins.AddRange(Defaults.Where(i => Shell.InAppsFolder(i) && !Shell.Dead(i))); Cfg.Set("iniciado", true); }
-            items.Add(Make(Kind.Pad, "@pad", "Launchpad"));
+            items.Add(Make(Kind.Pad, "@pad", "Grade de apps"));
             foreach (string id in Cfg.Pins) if (Shell.Exists(id) && !Shell.Dead(id)) { DockItem d = Make(Kind.App, id, null); d.Pinned = true; items.Add(d); }
             items.Add(Make(Kind.Sep, "@sep1", "")); items.Add(Make(Kind.Sep, "@sep2", ""));
             items.Add(Make(Kind.Trash, "shell:RecycleBinFolder", "Lixeira"));
@@ -106,7 +106,7 @@ namespace DockMac
         }
         void SetIcon(DockItem d)
         {
-            if (d.Kind == Kind.Pad) d.Img.Source = Shell.LaunchpadIcon();
+            if (d.Kind == Kind.Pad) d.Img.Source = Shell.AppGridIcon();
             else if (d.Kind == Kind.Trash) d.Img.Source = Shell.Icon(d.Id, false);
             else if (d.Kind == Kind.App) d.Img.Source = Shell.Icon(d.Id, Cfg.On("tiles", true));
         }
@@ -467,7 +467,7 @@ namespace DockMac
             foreach (var o in new[] { new { t = "Quando uma janela encostar", v = "smart" }, new { t = "Sempre", v = "always" }, new { t = "Nunca", v = "never" } })
             { string v = o.v; Ui.Item(hide, o.t, delegate { Cfg.Set("hide", v); Wake(); }, Cfg.Get("hide", "smart") == v); }
             Ui.Sep(m);
-            Toggle(m, "Ícones no formato do Mac", "tiles", true, delegate { Reload(true); Program.Pad.Reset(); });
+            Toggle(m, "Ícones em blocos arredondados", "tiles", true, delegate { Reload(true); Program.Pad.Reset(); });
             Toggle(m, "Fundo de vidro desfocado", "blur", true, delegate { Reload(false); });
             Toggle(m, "Prévias das janelas", "previews", true, null);
             Toggle(m, "Barra superior", "topbar", true, Program.ShowBar);
@@ -476,7 +476,7 @@ namespace DockMac
             Toggle(m, "Esconder a barra do Windows", "hidetaskbar", false, delegate { Taskbar.Apply(); Position(false); });
             Ui.Item(m, "Iniciar com o Windows", delegate { Program.AutoStart = !Program.AutoStart; }, Program.AutoStart);
             Ui.Sep(m);
-            Ui.Item(m, "Encerrar o DockMac", Program.Quit);
+            Ui.Item(m, "Encerrar o MyDockGlass", Program.Quit);
         }
         static void Toggle(ItemsControl m, string text, string key, bool def, Action after)
         {

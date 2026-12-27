@@ -1,0 +1,14 @@
+# Mudanças
+
+A versão do topo é a que o `build.ps1` grava no programa. As notas de cada release saem daqui.
+
+## 0.1.0
+
+Primeira versão pública.
+
+- **Dock:** zoom ao passar o mouse, fundo de vidro com as cores do papel de parede, apps abertos, Lixeira e ícones que você fixa e reordena.
+- **Prévias:** a janela ao vivo quando o mouse para em um app aberto.
+- **Barra superior:** app ativo, CPU e memória, rede, bateria, busca, relógio e menu do sistema.
+- **Grade de apps:** seus programas em tela cheia, com busca e pastas com nome.
+- **Ajustes:** tamanho, zoom, aparência, barras e apps fixados, com efeito na hora.
+- **Início com o Windows:** opção para abrir junto com o computador, no lugar da barra de tarefas.

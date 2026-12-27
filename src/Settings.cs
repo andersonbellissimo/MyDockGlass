@@ -11,9 +11,9 @@ using System.Windows.Interop;
 using System.Windows.Markup;
 using System.Windows.Media;
 
-namespace DockMac
+namespace MyDockGlass
 {
-    // Janela de ajustes. Cada mudanca vale na hora e fica salva no dock.ini.
+    // Janela de ajustes. Cada mudanca vale na hora e fica salva no mydockglass.ini.
     public class SettingsWindow : Window
     {
         static SettingsWindow current;
@@ -38,8 +38,8 @@ namespace DockMac
 
         public SettingsWindow()
         {
-            Title = "Ajustes do DockMac"; Width = 760; Height = 540; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.CanMinimize; WindowStartupLocation = WindowStartupLocation.CenterScreen;
-            Background = Root.Background; Content = Root; FontFamily = Ui.Font; Foreground = Brushes.White; Icon = Shell.LaunchpadIcon(); Resources = res;
+            Title = "Ajustes do MyDockGlass"; Width = 760; Height = 540; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.CanMinimize; WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            Background = Root.Background; Content = Root; FontFamily = Ui.Font; Foreground = Brushes.White; Icon = Shell.AppGridIcon(); Resources = res;
             Root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(210) }); Root.ColumnDefinitions.Add(new ColumnDefinition());
 
             // ---- coluna da esquerda
@@ -164,13 +164,13 @@ namespace DockMac
                     Row(it.Name, null, p).Children.Insert(1, im);
                 }
                 if (pins.Count == 0) Row("Nenhum app fixado", null, null);
-                Note("Para adicionar, abra o Launchpad, clique com o botão direito em um app e escolha “Adicionar ao Dock”. Também dá para arrastar um programa ou uma pasta até o Dock.");
+                Note("Para adicionar, abra a grade de apps, clique com o botão direito em um app e escolha “Adicionar ao Dock”. Também dá para arrastar um programa ou uma pasta até o Dock.");
             }
             else if (section == 2)
             {
                 Card(null);
-                Switch("Ícones no formato do Mac", "Coloca todos os ícones em blocos arredondados iguais.", "tiles", true, delegate { Program.Dock.Reload(true); Program.Pad.Reset(); });
-                Switch("Ferramentas do sistema no Launchpad", "Mostra também utilitários internos do Windows e apps que você ocultou. A busca sempre encontra todos.", "allapps", false, delegate { Program.Pad.Fill(); });
+                Switch("Ícones em blocos arredondados", "Deixa todos os ícones com o mesmo formato.", "tiles", true, delegate { Program.Dock.Reload(true); Program.Pad.Reset(); });
+                Switch("Ferramentas do sistema na grade de apps", "Mostra também utilitários internos do Windows e apps que você ocultou. A busca sempre encontra todos.", "allapps", false, delegate { Program.Pad.Fill(); });
                 Switch("Fundo de vidro", "Usa as cores do papel de parede, desfocadas. Desligado, o fundo fica cinza.", "blur", true, delegate { Program.Dock.Reload(false); });
             }
             else if (section == 3)
@@ -179,19 +179,19 @@ namespace DockMac
                 Switch("Mostrar a barra superior", null, "topbar", true, Program.ShowBar);
                 Switch("Uso de CPU e memória", null, "stats", true, null);
                 Card("Barra de tarefas do Windows");
-                Switch("Esconder a barra do Windows", "Ela volta quando você desliga esta opção ou encerra o DockMac.", "hidetaskbar", false, delegate { Taskbar.Apply(); Program.Dock.Reload(false); });
+                Switch("Esconder a barra do Windows", "Ela volta quando você desliga esta opção ou encerra o MyDockGlass.", "hidetaskbar", false, delegate { Taskbar.Apply(); Program.Dock.Reload(false); });
             }
             else
             {
                 Card(null);
-                Switch("Abrir com o Windows no lugar da barra", "Ao ligar o computador, o DockMac já aparece e a barra convencional fica escondida.", Program.Replacing, delegate(bool v) { Program.Replace(v); Dispatcher.BeginInvoke(new Action(Refill)); });
-                Switch("Iniciar com o Windows", "Só abre o DockMac, sem mexer na barra convencional.", Program.AutoStart, delegate(bool v) { Program.AutoStart = v; Dispatcher.BeginInvoke(new Action(Refill)); });
-                Row("Restaurar ajustes de fábrica", "Mantém os apps fixados e as pastas do Launchpad.", Push("Restaurar…", delegate
+                Switch("Abrir com o Windows no lugar da barra", "Ao ligar o computador, o MyDockGlass já aparece e a barra convencional fica escondida.", Program.Replacing, delegate(bool v) { Program.Replace(v); Dispatcher.BeginInvoke(new Action(Refill)); });
+                Switch("Iniciar com o Windows", "Só abre o MyDockGlass, sem mexer na barra convencional.", Program.AutoStart, delegate(bool v) { Program.AutoStart = v; Dispatcher.BeginInvoke(new Action(Refill)); });
+                Row("Restaurar ajustes de fábrica", "Mantém os apps fixados e as pastas da grade de apps.", Push("Restaurar…", delegate
                 {
-                    if (MessageBox.Show(this, "Voltar todos os ajustes ao padrão? Os apps fixados continuam no Dock.", "DockMac", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+                    if (MessageBox.Show(this, "Voltar todos os ajustes ao padrão? Os apps fixados continuam no Dock.", "MyDockGlass", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
                     Do(delegate { Cfg.Reset(); Taskbar.Apply(); Program.Dock.Reload(true); Program.ShowBar(); Program.Pad.Reset(); }); Refill();
                 }));
-                Row("Encerrar o DockMac", "Fecha o Dock e devolve a barra do Windows.", Push("Encerrar", Program.Quit));
+                Row("Encerrar o MyDockGlass", "Fecha o Dock e devolve a barra do Windows.", Push("Encerrar", Program.Quit));
                 Note("Versão " + System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3));
             }
         }
