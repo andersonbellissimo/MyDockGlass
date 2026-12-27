@@ -1,5 +1,7 @@
 # MyDockGlass
 
+**Português** | [English](README.en.md)
+
 Dock para Windows 11 inspirado no macOS, com barra superior e grade de apps, em um único `.exe`, sem instalador e sem dependências.
 
 ![Dock com zoom sobre um ícone](docs/dock.png)
@@ -29,7 +31,6 @@ Prefere não usar um `.exe` pronto? [Compile do código](#compilar-do-código).
 - **Windows 11 de 64 bits.** Foi feito e testado na versão 24H2, com um monitor.
 - **Windows 10:** não foi testado. Pode abrir, mas alguns efeitos e botões dependem do Windows 11.
 - **Vários monitores:** o Dock e a barra superior aparecem só no principal.
-- **Idioma:** a interface está só em português.
 
 ## Como encerrar e recuperar a barra do Windows
 
@@ -42,7 +43,7 @@ Encerre em **Ajustes > Geral > Encerrar**. A barra do Windows volta como estava.
 - **Dock:** zoom ao passar o mouse, ícones arredondados, fundo de vidro com as cores do papel de parede, apps abertos e Lixeira.
 - **Prévias:** pare o mouse em um app aberto para ver a janela ao vivo.
 - **Barra superior:** app ativo, CPU e memória, rede, bateria, busca e relógio.
-- **Idiomas:** português, inglês, espanhol, francês, alemão, italiano, russo, chinês simplificado e japonês. Segue o idioma do Windows ou o que você escolher em Ajustes → Geral.
+- **Idiomas:** português, inglês, espanhol, francês, alemão, italiano, russo, chinês simplificado e japonês. Segue o idioma do Windows ou o que você escolher em Ajustes > Geral.
 - **Painéis:** calendário no relógio e controles de rede, Bluetooth, volume e brilho. O brilho só aparece em telas que aceitam esse controle, como as de notebooks.
 - **Grade de apps:** seus programas em tela cheia, com busca e pastas. Ferramentas internas do Windows e atalhos de programas removidos ficam de fora.
 - **Ajustes:** uma janela para mudar tudo, com efeito na hora.
@@ -55,11 +56,11 @@ O MyDockGlass não acessa a internet nem envia dados.
 | --- | --- |
 | Abrir os ajustes | Abra o `MyDockGlass.exe` de novo ou clique com o botão direito no fundo do Dock |
 | Chamar o Dock escondido | Encoste o mouse na borda de baixo da tela |
-| Abrir a grade de apps | Clique no primeiro ícone do Dock |
+| Abrir ou fechar a grade de apps | Clique no primeiro ícone do Dock |
 | Fixar um app | Na grade de apps, clique com o botão direito no app e escolha **Adicionar ao Dock** |
 | Criar uma pasta | Na grade de apps, arraste um app sobre outro e digite o nome |
 | Tirar da pasta | Arraste o app para fora dela |
-| Abrir com o Windows no lugar da barra | **Ajustes > Geral**, primeira opção |
+| Abrir com o Windows no lugar da barra | **Ajustes > Geral**, opção abaixo do idioma |
 | Ver o calendário | Clique no relógio da barra superior |
 | Mudar som, rede ou Bluetooth | Clique no ícone de rede ou de controles da barra superior |
 | Reordenar | Arraste os ícones fixados ou use **Ajustes > Apps no Dock** |
@@ -96,7 +97,3 @@ Isso cria o `MyDockGlass.exe`. Para mexer no código e testar, veja [CONTRIBUTIN
 ## Licença
 
 [MIT](LICENSE). Projeto independente, sem afiliação com a Apple ou a Microsoft. macOS e Windows são marcas dos respectivos donos.
-
-## English summary
-
-MyDockGlass is a dock for Windows 11 inspired by macOS, with a top bar and a full-screen app grid. It has icon magnification, live window previews, app folders, and an option to replace the Windows taskbar. It is a single portable `.exe` with no installer or dependencies, written in C# and WPF. Download it from [Releases](https://github.com/andersonbellissimo/MyDockGlass/releases/latest) or build it with `build.ps1`, which uses the compiler that ships with Windows. The app is unsigned, so SmartScreen may warn you, and its interface is currently in Portuguese only. This is an independent project, not affiliated with Apple or Microsoft.
