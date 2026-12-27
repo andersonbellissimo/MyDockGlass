@@ -106,7 +106,7 @@ namespace MyDockGlass
             Title = "MyDockGlass barra"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; AllowsTransparency = true; Background = Brushes.Transparent;
             ShowInTaskbar = false; ShowActivated = false; Topmost = true; Height = HeightDip; Content = Root; FontFamily = Ui.Font;
 
-            Border logo = Btn(Ui.Glyph("\uE977", 14), "Menu do sistema", null); logo.MouseLeftButtonUp += delegate { Popup2(SystemMenu(), logo); };
+            Border logo = Btn(Ui.Glyph("\uE977", 14), "Menu do sistema", delegate { Flyout.Toggle<SystemPanel>(); });
             Border name = Btn(app, "Menu do app ativo", null); name.MouseLeftButtonUp += delegate { Popup2(AppMenu(), name); };
             Left2(logo, 6); Left2(name, 0);
 
@@ -213,26 +213,6 @@ namespace MyDockGlass
 
         // ---- menus
         void Popup2(ContextMenu m, FrameworkElement at) { Program.Dock.ShowMenu(m, at, 0, at.ActualHeight + 4, PlacementMode.Bottom); }
-        ContextMenu SystemMenu()
-        {
-            ContextMenu m = Ui.Menu();
-            Ui.Item(m, L.T("Sobre este computador"), delegate { Shell.Launch2("ms-settings:about"); }); Ui.Sep(m);
-            Ui.Item(m, L.T("Configurações do Windows…"), delegate { Shell.Launch2("ms-settings:"); });
-            Ui.Item(m, "Microsoft Store…", delegate { Shell.Launch2("ms-windows-store:"); });
-            Ui.Item(m, L.T("Ajustes do MyDockGlass…"), delegate { SettingsWindow.Open(); }); Ui.Sep(m);
-            Ui.Item(m, L.T("Gerenciador de Tarefas…"), delegate { Shell.Launch2("taskmgr.exe"); });
-            Ui.Item(m, L.T("Menu Iniciar do Windows"), delegate { N.Keys(0x5B); }); Ui.Sep(m);
-            Ui.Item(m, L.T("Repouso"), delegate { System.Windows.Forms.Application.SetSuspendState(System.Windows.Forms.PowerState.Suspend, false, false); });
-            Ui.Item(m, L.T("Reiniciar…"), delegate { Power(L.T("Quer mesmo reiniciar o computador agora?"), "/r /t 0"); });
-            Ui.Item(m, L.T("Desligar…"), delegate { Power(L.T("Quer mesmo desligar o computador agora?"), "/s /t 0"); }); Ui.Sep(m);
-            Ui.Item(m, L.T("Bloquear tela"), delegate { N.LockWorkStation(); });
-            return m;
-        }
-        static void Power(string question, string args)
-        {
-            if (MessageBox.Show(question, "MyDockGlass", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
-                Process.Start(new ProcessStartInfo("shutdown.exe", args) { CreateNoWindow = true, UseShellExecute = false });
-        }
         ContextMenu AppMenu()
         {
             ContextMenu m = Ui.Menu(); IntPtr h = target; bool ok = h != IntPtr.Zero && N.IsWindow(h);
@@ -240,6 +220,7 @@ namespace MyDockGlass
             Ui.Item(m, ok && N.IsZoomed(h) ? L.T("Restaurar tamanho") : L.T("Maximizar"), delegate { N.ShowWindowAsync(h, N.IsZoomed(h) ? 9 : 3); }).IsEnabled = ok;
             Ui.Sep(m);
             Ui.Item(m, L.T("Fechar janela"), delegate { N.PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); }).IsEnabled = ok;
+            Ui.Icon((MenuItem)m.Items[0], "\uE921"); Ui.Icon((MenuItem)m.Items[1], ok && N.IsZoomed(h) ? "\uE923" : "\uE922"); Ui.Icon((MenuItem)m.Items[3], "\uE8BB");
             return m;
         }
     }
@@ -344,7 +325,8 @@ namespace MyDockGlass
                 {
                     Cfg.Set("lang", c); Program.Relabel(); SettingsWindow s = new SettingsWindow(); s.Content = null;
                     for (int i = 0; i < 5; i++) { s.Go(i); Panel o = s.Root.Parent as Panel; if (o != null) o.Children.Clear(); Shot(s.Root, 760, i == 0 ? 540 : 560, System.IO.Path.Combine(dir, c + "-" + i + ".png")); Inspect(s.Root, c + " ajustes " + i, log); }
-                    foreach (Flyout f in new Flyout[] { new CalendarPanel(), new ControlPanel() }) { string n = f.GetType().Name; FrameworkElement e = f.Take(); Shot(e, 358, f is CalendarPanel ? 440 : 290, System.IO.Path.Combine(dir, c + "-" + n + ".png")); Inspect(e, c + " " + n, log); f.Close(); }
+                    foreach (Ask a in new[] { Ask.Power(false), Ask.Power(true) }) { FrameworkElement e = a.Take(); string n = c + "-" + a.Title.Length + "-pergunta"; Shot(e, 420, 330, System.IO.Path.Combine(dir, n + ".png")); Inspect(e, n, log); a.Close(); }
+                    foreach (Flyout f in new Flyout[] { new CalendarPanel(), new ControlPanel(), new SystemPanel() }) { string n = f.GetType().Name; FrameworkElement e = f.Take(); Shot(e, 358, f is ControlPanel ? 290 : 440,System.IO.Path.Combine(dir, c + "-" + n + ".png")); Inspect(e, c + " " + n, log); f.Close(); }
                     Inspect(Program.Bar.Root, c + " barra", log); log.Add(c + " ok");
                 });
             }
@@ -359,7 +341,18 @@ namespace MyDockGlass
         {
             Directory.CreateDirectory(dir); List<string> log = new List<string>(); Queue<Action> q = new Queue<Action>(); DockWindow d = Program.Dock; POINT home; N.GetCursorPos(out home); Cfg.Set("hide", "never");
             q.Enqueue(delegate { });
-            foreach (string b in new[] { "grade", "Calendário", "Controles" })
+            // Menu do sistema e pergunta de desligar. No modo de teste o comando so e anotado, nunca executado.
+            Func<FrameworkElement, POINT> mid = delegate(FrameworkElement e) { Point c = e.PointToScreen(new Point(e.ActualWidth / 2, e.ActualHeight / 2)); POINT p = new POINT(); p.X = (int)c.X; p.Y = (int)c.Y; return p; };
+            Action menu = delegate { RealClick(Program.Bar.CenterOf("Menu do sistema")); }, off = delegate { RealClick(mid(((SystemPanel)Flyout.Current).Off)); };
+            q.Enqueue(menu); q.Enqueue(delegate { Grab(dir, "m1-menu"); off(); });
+            q.Enqueue(delegate { Grab(dir, "m2-pergunta"); log.Add("pergunta aberta: " + (Ask.Current != null) + "; menu fechou: " + (Flyout.Current == null) + "; foco no cancelar: " + Ask.Current.No.IsKeyboardFocused); RealClick(mid(Ask.Current.No)); });
+            q.Enqueue(delegate { log.Add("cancelar fecha: " + (Ask.Current == null) + "; nada executado: " + (Ask.Tested == null)); menu(); }); q.Enqueue(off);
+            q.Enqueue(delegate { POINT p = new POINT(); p.X = 300; p.Y = 500; if (Ask.Current != null) RealClick(p); }); q.Enqueue(delegate { log.Add("clicar fora cancela: " + (Ask.Current == null && Ask.Tested == null)); menu(); }); q.Enqueue(off);
+            q.Enqueue(delegate { if (Ask.Current != null && Ask.Current.IsActive) N.Keys(0x1B); else log.Add("SEM FOCO"); }); q.Enqueue(delegate { log.Add("Esc cancela: " + (Ask.Current == null && Ask.Tested == null)); menu(); }); q.Enqueue(off);
+            q.Enqueue(delegate { if (Ask.Current != null && Ask.Current.IsActive) N.Keys(0x0D); else log.Add("SEM FOCO"); }); q.Enqueue(delegate { log.Add("Enter cai no cancelar: " + (Ask.Current == null && Ask.Tested == null)); menu(); }); q.Enqueue(off);
+            q.Enqueue(delegate { if (Cfg.ReadOnly) RealClick(mid(Ask.Current.Yes)); }); q.Enqueue(delegate { log.Add("confirmar desligar mandaria: " + Ask.Tested); Ask.Tested = null; menu(); });
+            q.Enqueue(delegate { RealClick(mid(((SystemPanel)Flyout.Current).Restart)); }); q.Enqueue(delegate { Grab(dir, "m3-reiniciar"); if (Cfg.ReadOnly) RealClick(mid(Ask.Current.Yes)); }); q.Enqueue(delegate { log.Add("confirmar reiniciar mandaria: " + Ask.Tested); });
+            foreach (string b in new[] { "grade", "Calendário", "Controles", "Menu do sistema" })
             {
                 string n = b; Action click = delegate { RealClick(n == "grade" ? d.CenterOf(d.Find("@pad")) : Program.Bar.CenterOf(n)); }; Func<bool> open = delegate { return n == "grade" ? Program.Pad.Opened : Flyout.Current != null; };
                 q.Enqueue(click); q.Enqueue(delegate { log.Add(n + ": clique 1 abre: " + open()); click(); }); q.Enqueue(delegate { log.Add(n + ": clique 2 fecha: " + !open()); click(); });

@@ -624,6 +624,7 @@ namespace MyDockGlass
             };
             parent.Items.Add(m); return m;
         }
+        public static void Icon(MenuItem m, string glyph) { TextBlock g = Glyph(glyph, 12); g.HorizontalAlignment = HorizontalAlignment.Center; m.Icon = g; }
         public static void Sep(ItemsControl parent) { parent.Items.Add(new Separator { Style = (Style)Res["sep"] }); }
 
         const string Xaml = @"
@@ -645,7 +646,7 @@ namespace MyDockGlass
       <Border x:Name='b' Background='Transparent' CornerRadius='6' MinWidth='180' Height='26'>
         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width='24'/><ColumnDefinition/><ColumnDefinition Width='22'/></Grid.ColumnDefinitions>
           <TextBlock x:Name='c' Text='&#xE73E;' FontFamily='Segoe Fluent Icons, Segoe MDL2 Assets' FontSize='11' HorizontalAlignment='Center' VerticalAlignment='Center' Visibility='Hidden'/>
-          <ContentPresenter Grid.Column='1' ContentSource='Header' VerticalAlignment='Center'/>
+          <ContentPresenter ContentSource='Icon' HorizontalAlignment='Center' VerticalAlignment='Center'/><ContentPresenter Grid.Column='1' ContentSource='Header' VerticalAlignment='Center' Margin='3,0,0,0'/>
           <TextBlock x:Name='a' Grid.Column='2' Text='&#xE76C;' FontFamily='Segoe Fluent Icons, Segoe MDL2 Assets' FontSize='9' HorizontalAlignment='Center' VerticalAlignment='Center' Visibility='Hidden'/>
           <Popup x:Name='PART_Popup' AllowsTransparency='True' Placement='Right' HorizontalOffset='4' VerticalOffset='-6' Focusable='False'
                  IsOpen='{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}'>

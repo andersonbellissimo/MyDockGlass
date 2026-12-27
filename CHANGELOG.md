@@ -2,6 +2,12 @@
 
 A versão do topo é a que o `build.ps1` grava no programa. As notas de cada release saem daqui.
 
+## 0.1.1
+
+- **Menu do sistema:** virou um painel com ícones, com bloquear, repouso, reiniciar e desligar à mão.
+- **Confirmações:** desligar, reiniciar e restaurar os ajustes usam uma janela no estilo do programa, no lugar da caixa antiga do Windows.
+- **Menu do app ativo:** ganhou ícones.
+
 ## 0.1.0
 
 Primeira versão pública.

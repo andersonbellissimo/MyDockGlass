@@ -28,7 +28,8 @@ namespace MyDockGlass
     {
         const double Shade = 14; // espaco para a sombra
         static Flyout current; public static Flyout Current { get { return current; } }
-        protected static readonly ResourceDictionary Styles = (ResourceDictionary)XamlReader.Parse(SettingsWindow.Xaml), Own = (ResourceDictionary)XamlReader.Parse(Xaml);
+        internal static readonly ResourceDictionary Styles = (ResourceDictionary)XamlReader.Parse(SettingsWindow.Xaml), Own = (ResourceDictionary)XamlReader.Parse(Xaml);
+        protected virtual bool AtLeft { get { return false; } }
         protected readonly StackPanel Body = new StackPanel(); readonly DispatcherTimer timer = new DispatcherTimer(); readonly TranslateTransform move = new TranslateTransform(); bool leaving;
 
         protected Flyout(string name, double seconds)
@@ -55,7 +56,7 @@ namespace MyDockGlass
         }
         void Enter()
         {
-            current = this; TopBar b = Program.Bar; Left = b.Left + b.Width - Width + Shade - 8; Top = b.Top + b.Height + 6 - Shade;
+            current = this; TopBar b = Program.Bar; Left = AtLeft ? b.Left + 8 - Shade : b.Left + b.Width - Width + Shade - 8; Top = b.Top + b.Height + 6 - Shade;
             Refresh(); Show(); Activate(); N.SetForegroundWindow(new WindowInteropHelper(this).Handle); timer.Start(); Fade(0, 1, 170, null);
         }
         public void Leave(Action after)
@@ -70,7 +71,7 @@ namespace MyDockGlass
             BeginAnimation(OpacityProperty, o); move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-8 * (1 - a), -8 * (1 - b), d) { EasingFunction = ez });
         }
 
-        protected static Button Push(string style, object content, string name, Action act)
+        internal static Button Push(string style, object content, string name, Action act)
         {
             Button b = new Button { Style = (Style)Own[style], Content = content, ToolTip = name }; System.Windows.Automation.AutomationProperties.SetName(b, name);
             b.Click += delegate(object s, RoutedEventArgs e) { e.Handled = true; try { act(); } catch (Exception ex) { Program.Log(ex); } }; return b;
@@ -80,6 +81,11 @@ namespace MyDockGlass
         {
             StackPanel p = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center }; TextBlock g = Ui.Glyph(glyph, 13); g.Margin = new Thickness(0, 0, 8, 0); p.Children.Add(g); p.Children.Add(Ui.Text(text, 12.5, false));
             Button b = Push("soft", p, text, delegate { Leave(act); }); b.Height = 32; return b;
+        }
+        protected Button Quick(string glyph, string name, Action act)
+        {
+            StackPanel p = new StackPanel(); TextBlock g = Ui.Glyph(glyph, 16), t = Ui.Text(name, 11, false); g.HorizontalAlignment = t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 5, 0, 0); p.Children.Add(g); p.Children.Add(t);
+            Button b = Push("soft", p, name, delegate { Leave(act); }); b.Height = 54; b.Margin = new Thickness(4); return b;
         }
 
         const string Xaml = @"
@@ -99,7 +105,119 @@ namespace MyDockGlass
       <ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Background' Value='#26FFFFFF'/></Trigger></ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
+  <Style x:Key='row' TargetType='Button'>
+    <Setter Property='Foreground' Value='White'/><Setter Property='FocusVisualStyle' Value='{StaticResource focus}'/>
+    <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'>
+      <Border x:Name='b' Background='#01FFFFFF' CornerRadius='9' Padding='8,0'><ContentPresenter VerticalAlignment='Center'/></Border>
+      <ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Background' Value='#26FFFFFF'/></Trigger><Trigger Property='IsPressed' Value='True'><Setter TargetName='b' Property='Background' Value='#3DFFFFFF'/></Trigger></ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key='main' TargetType='Button'>
+    <Setter Property='Foreground' Value='White'/><Setter Property='FocusVisualStyle' Value='{StaticResource focus}'/>
+    <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'>
+      <Grid><Border Background='{TemplateBinding Background}' CornerRadius='9'/><Border x:Name='b' Background='#00FFFFFF' CornerRadius='9'><ContentPresenter VerticalAlignment='Center'/></Border></Grid>
+      <ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Background' Value='#24FFFFFF'/></Trigger><Trigger Property='IsPressed' Value='True'><Setter TargetName='b' Property='Background' Value='#33000000'/></Trigger></ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
 </ResourceDictionary>";
+    }
+
+    // ================================================================== Menu do sistema
+    public class SystemPanel : Flyout
+    {
+        protected override bool AtLeft { get { return true; } }
+        protected override void Refresh() { }
+        public readonly Button Off, Restart;
+
+        public SystemPanel() : base(L.T("Menu do sistema"), 3600)
+        {
+            KeyboardNavigation.SetDirectionalNavigation(Body, KeyboardNavigationMode.Cycle);
+            Loaded += delegate { Body.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)); }; // as setas ja funcionam ao abrir
+            Row("\uE946", "#0A84FF", L.T("Sobre este computador"), delegate { Shell.Launch2("ms-settings:about"); });
+            Row("\uE713", "#8E8E93", L.T("Configurações do Windows…"), delegate { Shell.Launch2("ms-settings:"); });
+            Row("\uE9D9", "#30B158", L.T("Gerenciador de Tarefas…"), delegate { Shell.Launch2("taskmgr.exe"); });
+            Row("\uE719", "#FF9F0A", "Microsoft Store…", delegate { Shell.Launch2("ms-windows-store:"); });
+            Row("\uE71D", "#5E5CE6", L.T("Menu Iniciar do Windows"), delegate { N.Keys(0x5B); });
+            Line();
+            Row("\uE90C", "#BF5AF2", L.T("Ajustes do MyDockGlass…"), delegate { SettingsWindow.Open(); });
+            Line();
+            UniformGrid row = new UniformGrid { Columns = 4, Margin = new Thickness(-4, 0, -4, -4) }; Body.Children.Add(row);
+            row.Children.Add(Quick("\uE72E", L.T("Bloquear"), delegate { N.LockWorkStation(); }));
+            row.Children.Add(Quick("\uE708", L.T("Repouso"), delegate { System.Windows.Forms.Application.SetSuspendState(System.Windows.Forms.PowerState.Suspend, false, false); }));
+            row.Children.Add(Restart = Quick("\uE72C", L.T("Reiniciar"), delegate { Ask.Power(true).Open(); }));
+            row.Children.Add(Off = Quick("\uE7E8", L.T("Desligar"), delegate { Ask.Power(false).Open(); }));
+            ((TextBlock)((StackPanel)Off.Content).Children[0]).Foreground = Ui.Brush("#FF6961");
+        }
+        void Row(string glyph, string color, string text, Action act)
+        {
+            StackPanel p = new StackPanel { Orientation = Orientation.Horizontal }; TextBlock g = Ui.Glyph(glyph, 13); g.HorizontalAlignment = HorizontalAlignment.Center;
+            p.Children.Add(new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(7), Background = Ui.Brush(color), Child = g, Margin = new Thickness(0, 0, 11, 0) }); p.Children.Add(Ui.Text(text, 13, false));
+            Button b = Push("row", p, text, delegate { Leave(act); }); b.ToolTip = null; b.Height = 38; b.Margin = new Thickness(-6, 0, -6, 0); Body.Children.Add(b);
+        }
+        void Line() { Body.Children.Add(new Border { Height = 1, Background = Ui.Brush("#26FFFFFF"), Margin = new Thickness(2, 8, 2, 8) }); }
+    }
+
+    // ================================================================== Pergunta de confirmacao
+    // Escurece a tela e espera a resposta. Esc, clicar fora ou trocar de janela cancela.
+    public class Ask : Window
+    {
+        static Ask current; public static Ask Current { get { return current; } }
+        public static string Tested; // nos testes o comando fica aqui, em vez de desligar o computador
+        public readonly Button Yes, No; readonly Grid root = new Grid { Background = Ui.Brush("#80000000") }; readonly ScaleTransform zoom = new ScaleTransform(1, 1); bool leaving;
+
+        public static Ask Power(bool restart)
+        {
+            string args = restart ? "/r /t 0" : "/s /t 0";
+            return new Ask(restart ? "\uE72C" : "\uE7E8", restart ? "#0A6CFF" : "#E0443E", restart ? L.T("Reiniciar o computador?") : L.T("Desligar o computador?"), L.T("Os apps abertos serão fechados. Salve o que estiver fazendo."), restart ? L.T("Reiniciar") : L.T("Desligar"), delegate
+            {
+                if (Cfg.ReadOnly) { Tested = args; return; }
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("shutdown.exe", args) { CreateNoWindow = true, UseShellExecute = false });
+            });
+        }
+        public Ask(string glyph, string color, string title, string text, string yes, Action act)
+        {
+            Title = title; L.Tag(this); WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; AllowsTransparency = true; Background = Brushes.Transparent; ShowInTaskbar = false; Topmost = true; FontFamily = Ui.Font; Foreground = Brushes.White;
+            Left = Top = 0; Width = SystemParameters.PrimaryScreenWidth; Height = SystemParameters.PrimaryScreenHeight; Content = root;
+
+            StackPanel p = new StackPanel(); TextBlock g = Ui.Glyph(glyph, 25), t = Ui.Text(title, 17, true), d = Ui.Text(text, 13, false); g.HorizontalAlignment = HorizontalAlignment.Center;
+            p.Children.Add(new Border { Width = 56, Height = 56, CornerRadius = new CornerRadius(28), Background = Ui.Brush(color), Child = g });
+            t.TextWrapping = d.TextWrapping = TextWrapping.Wrap; t.TextAlignment = d.TextAlignment = TextAlignment.Center; t.Margin = new Thickness(0, 16, 0, 6); d.Foreground = Ui.Brush("#B4B4BA"); p.Children.Add(t); p.Children.Add(d);
+            UniformGrid row = new UniformGrid { Columns = 2, Margin = new Thickness(-5, 22, -5, 0) }; p.Children.Add(row);
+            row.Children.Add(No = Make("soft", L.T("Cancelar"), null)); row.Children.Add(Yes = Make("main", yes, act)); Yes.Background = Ui.Brush(color);
+
+            Border card = new Border { CornerRadius = new CornerRadius(18), Background = Ui.Brush("#FA262629"), BorderBrush = Ui.Brush("#3DFFFFFF"), BorderThickness = new Thickness(1), Padding = new Thickness(24, 26, 24, 22), Child = p };
+            Border shadow = new Border { CornerRadius = card.CornerRadius, Background = Ui.Brush("#262629"), Margin = new Thickness(1), Effect = new DropShadowEffect { BlurRadius = 40, ShadowDepth = 8, Direction = 270, Opacity = .5 } };
+            Grid all = new Grid { Width = 350, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, RenderTransform = zoom, RenderTransformOrigin = new Point(.5, .5) }; all.Children.Add(shadow); all.Children.Add(card); root.Children.Add(all);
+
+            SourceInitialized += delegate { N.MakeOverlay(this, false); };
+            root.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { if (e.OriginalSource == root) Leave(null); };
+            PreviewKeyDown += delegate(object s, KeyEventArgs e) { if (e.Key == Key.Escape) { e.Handled = true; Leave(null); } };
+            Deactivated += delegate { Leave(null); };
+        }
+        Button Make(string style, string text, Action act)
+        {
+            TextBlock t = Ui.Text(text, 13.5, true); t.HorizontalAlignment = HorizontalAlignment.Center;
+            Button b = Flyout.Push(style, t, text, delegate { Leave(act); }); b.ToolTip = null; b.Height = 36; b.Margin = new Thickness(5, 0, 5, 0); return b;
+        }
+        // Usado pela demonstracao: entrega o conteudo sem mostrar a janela.
+        public FrameworkElement Take() { Content = null; return root; }
+
+        public void Open()
+        {
+            if (current != null) current.Leave(null);
+            current = this; root.Opacity = 0; Show(); Activate(); N.SetForegroundWindow(new WindowInteropHelper(this).Handle); No.Focus(); Fade(0, 1, 160, null); // Enter sem querer cancela
+        }
+        void Leave(Action after)
+        {
+            if (leaving) return;
+            leaving = true; if (current == this) current = null; Fade(1, 0, 110, delegate { Close(); if (after != null) try { after(); } catch (Exception ex) { Program.Log(ex); } });
+        }
+        void Fade(double a, double b, int ms, Action done)
+        {
+            CubicEase ez = new CubicEase { EasingMode = EasingMode.EaseOut }; Duration d = TimeSpan.FromMilliseconds(ms); DoubleAnimation o = new DoubleAnimation(a, b, d) { EasingFunction = ez }, z = new DoubleAnimation(.95 + .05 * a, .95 + .05 * b, d) { EasingFunction = ez };
+            if (done != null) o.Completed += delegate { done(); };
+            root.BeginAnimation(OpacityProperty, o); zoom.BeginAnimation(ScaleTransform.ScaleXProperty, z); zoom.BeginAnimation(ScaleTransform.ScaleYProperty, z);
+        }
     }
 
     // ================================================================== Relogio e calendario
@@ -185,11 +303,6 @@ namespace MyDockGlass
             DockPanel d = new DockPanel { Height = 32 }; icon = Ui.Glyph(glyph, 16); Button b = Push("bare", icon, tip, click); b.Width = 30; b.Margin = new Thickness(0, 0, 9, 0); d.Children.Add(b);
             s = new Slider { Style = (Style)Styles["slider"], Minimum = 0, Maximum = 100, SmallChange = 2, LargeChange = 10 }; System.Windows.Automation.AutomationProperties.SetName(s, name); d.Children.Add(s); Body.Children.Add(d);
             Slider me = s; d.MouseWheel += delegate(object o, MouseWheelEventArgs e) { me.Value += e.Delta > 0 ? 2 : -2; }; return d;
-        }
-        Button Quick(string glyph, string name, Action act)
-        {
-            StackPanel p = new StackPanel(); TextBlock g = Ui.Glyph(glyph, 16), t = Ui.Text(name, 11, false); g.HorizontalAlignment = t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 5, 0, 0); p.Children.Add(g); p.Children.Add(t);
-            Button b = Push("soft", p, name, delegate { Leave(act); }); b.Height = 54; b.Margin = new Thickness(4); return b;
         }
 
         // ---- estado

@@ -106,12 +106,14 @@ Configurações do Windows…|Windows Settings…|Configuración de Windows…|P
 Ajustes do MyDockGlass…|MyDockGlass settings…|Ajustes de MyDockGlass…|Réglages de MyDockGlass…|MyDockGlass-Einstellungen…|Impostazioni di MyDockGlass…|Настройки MyDockGlass…|MyDockGlass 设置…|MyDockGlass の設定…
 Gerenciador de Tarefas…|Task Manager…|Administrador de tareas…|Gestionnaire des tâches…|Task-Manager…|Gestione attività…|Диспетчер задач…|任务管理器…|タスク マネージャー…
 Menu Iniciar do Windows|Windows Start menu|Menú Inicio de Windows|Menu Démarrer de Windows|Windows-Startmenü|Menu Start di Windows|Меню «Пуск» Windows|Windows 开始菜单|Windows のスタート メニュー
-Repouso|Sleep|Suspender|Mettre en veille|Energie sparen|Sospendi|Спящий режим|睡眠|スリープ
-Reiniciar…|Restart…|Reiniciar…|Redémarrer…|Neu starten…|Riavvia…|Перезагрузить…|重启…|再起動…
-Desligar…|Shut down…|Apagar…|Arrêter…|Herunterfahren…|Arresta…|Завершить работу…|关机…|シャットダウン…
-Quer mesmo reiniciar o computador agora?|Do you really want to restart the computer now?|¿Seguro que quieres reiniciar el equipo ahora?|Voulez-vous vraiment redémarrer l’ordinateur maintenant ?|Möchten Sie den Computer wirklich jetzt neu starten?|Vuoi davvero riavviare il computer adesso?|Перезагрузить компьютер сейчас?|确定要立即重启电脑吗？|今すぐコンピューターを再起動しますか？
-Quer mesmo desligar o computador agora?|Do you really want to shut down the computer now?|¿Seguro que quieres apagar el equipo ahora?|Voulez-vous vraiment arrêter l’ordinateur maintenant ?|Möchten Sie den Computer wirklich jetzt herunterfahren?|Vuoi davvero arrestare il computer adesso?|Выключить компьютер сейчас?|确定要立即关机吗？|今すぐコンピューターをシャットダウンしますか？
-Bloquear tela|Lock screen|Bloquear pantalla|Verrouiller l’écran|Bildschirm sperren|Blocca schermo|Заблокировать экран|锁定屏幕|画面をロック
+Repouso|Sleep|Suspender|Veille|Standby|Sospendi|Сон|睡眠|スリープ
+Reiniciar|Restart|Reiniciar|Redémarrer|Neu starten|Riavvia|Рестарт|重启|再起動
+Desligar|Shut down|Apagar|Arrêter|Ausschalten|Spegni|Выключить|关机|電源オフ
+Reiniciar o computador?|Restart the computer?|¿Reiniciar el equipo?|Redémarrer l’ordinateur ?|Computer neu starten?|Riavviare il computer?|Перезагрузить компьютер?|要重启电脑吗？|コンピューターを再起動しますか？
+Desligar o computador?|Shut down the computer?|¿Apagar el equipo?|Arrêter l’ordinateur ?|Computer ausschalten?|Spegnere il computer?|Выключить компьютер?|要关闭电脑吗？|コンピューターの電源を切りますか？
+Os apps abertos serão fechados. Salve o que estiver fazendo.|Open apps will be closed. Save your work first.|Se cerrarán las apps abiertas. Guarda lo que estés haciendo.|Les apps ouvertes seront fermées. Enregistrez votre travail.|Offene Apps werden geschlossen. Speichern Sie Ihre Arbeit.|Le app aperte verranno chiuse. Salva il tuo lavoro.|Открытые приложения будут закрыты. Сохраните свою работу.|打开的应用将被关闭。请先保存您的工作。|開いているアプリは閉じられます。作業内容を保存してください。
+Cancelar|Cancel|Cancelar|Annuler|Abbrechen|Annulla|Отмена|取消|キャンセル
+Restaurar|Restore|Restaurar|Rétablir|Zurücksetzen|Ripristina|Сбросить|恢复|戻す
 Próximo mês|Next month|Mes siguiente|Mois suivant|Nächster Monat|Mese successivo|Следующий месяц|下个月|翌月
 Mês anterior|Previous month|Mes anterior|Mois précédent|Vorheriger Monat|Mese precedente|Предыдущий месяц|上个月|前月
 Voltar para hoje|Back to today|Volver a hoy|Revenir à aujourd’hui|Zurück zu heute|Torna a oggi|Вернуться к сегодня|回到今天|今日に戻る

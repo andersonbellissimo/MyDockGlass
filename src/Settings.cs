@@ -207,8 +207,7 @@ namespace MyDockGlass
                 Switch(L.T("Iniciar com o Windows"), L.T("Só abre o MyDockGlass, sem mexer na barra convencional."), Program.AutoStart, delegate(bool v) { Program.AutoStart = v; Dispatcher.BeginInvoke(new Action(Refill)); });
                 Row(L.T("Restaurar ajustes de fábrica"), L.T("Mantém o idioma, os apps fixados e as pastas da grade de apps."), Push(L.T("Restaurar…"), delegate
                 {
-                    if (MessageBox.Show(this, L.T("Voltar todos os ajustes ao padrão? Os apps fixados continuam no Dock."), "MyDockGlass", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-                    Do(delegate { Cfg.Reset(); Taskbar.Apply(); Program.Dock.Reload(true); Program.ShowBar(); Program.Pad.Reset(); }); Refill();
+                    new Ask("\uE777", "#0A6CFF", L.T("Restaurar ajustes de fábrica"), L.T("Voltar todos os ajustes ao padrão? Os apps fixados continuam no Dock."), L.T("Restaurar"), delegate { Do(delegate { Cfg.Reset(); Taskbar.Apply(); Program.Dock.Reload(true); Program.ShowBar(); Program.Pad.Reset(); }); Refill(); }).Open();
                 }));
                 Row(L.T("Encerrar o MyDockGlass"), L.T("Fecha o Dock e devolve a barra do Windows."), Push(L.T("Encerrar"), Program.Quit));
                 Note(L.T("Versão {0}", System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3)));
