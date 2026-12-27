@@ -70,7 +70,7 @@ namespace MyDockGlass
             DockPanel d = new DockPanel(); b.Child = d;
             DockPanel head = new DockPanel { Height = 30, Margin = new Thickness(8, 0, 4, 0) }; DockPanel.SetDock(head, System.Windows.Controls.Dock.Top); d.Children.Add(head);
             Border x = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = Brushes.Transparent, Child = new TextBlock { Text = "\uE711", FontFamily = Ui.Glyphs, FontSize = 9, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
-            System.Windows.Automation.AutomationProperties.SetName(x, "Fechar janela");
+            System.Windows.Automation.AutomationProperties.SetName(x, L.T("Fechar janela"));
             DockPanel.SetDock(x, System.Windows.Controls.Dock.Right); head.Children.Add(x);
             TextBlock t = Ui.Text(w.Title, 12, false); t.TextTrimming = TextTrimming.CharacterEllipsis; head.Children.Add(t);
             d.Children.Add(new Image { Source = it.Img.Source, Width = 56, Height = 56, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
@@ -94,11 +94,11 @@ namespace MyDockGlass
     {
         public readonly DockPanel Root = new DockPanel { Background = Ui.Brush("#01000000"), LastChildFill = false };
         const double HeightDip = 28;
-        readonly TextBlock app = Ui.Text("Área de trabalho", 13, true), clock = Ui.Text("", 13, false), stats = Ui.Text("", 12, false);
+        readonly TextBlock app = Ui.Text(L.T("Área de trabalho"), 13, true), clock = Ui.Text("", 13, false), stats = Ui.Text("", 12, false);
         readonly TextBlock net = Ui.Glyph("\uE701", 14), bat = Ui.Glyph("\uE83F", 16), batText = Ui.Text("", 12, false), tray = Ui.Glyph("\uE70D", 10);
         readonly Border batBox, statBox; readonly DispatcherTimer timer = new DispatcherTimer();
         readonly Dictionary<string, string> names = new Dictionary<string, string>();
-        static readonly CultureInfo Pt = new CultureInfo("pt-BR");
+        readonly List<KeyValuePair<Border, string>> tips = new List<KeyValuePair<Border, string>>();
         IntPtr hwnd, target; double dpi = 1.25; uint callback, taskbarCreated; bool registered, hiddenForGame; int n; long i0, k0, u0;
 
         public TopBar()
@@ -110,14 +110,17 @@ namespace MyDockGlass
             Border name = Btn(app, "Menu do app ativo", null); name.MouseLeftButtonUp += delegate { Popup2(AppMenu(), name); };
             Left2(logo, 6); Left2(name, 0);
 
-            Right2(Btn(clock, "Notificações e calendário", delegate { N.Keys(0x5B, 0x4E); }), 6);
-            Right2(Btn(Ui.Glyph("\uE9E9", 14), "Configurações rápidas", delegate { N.Keys(0x5B, 0x41); }), 0);
+            Right2(Btn(clock, "Calendário", delegate { Flyout.Toggle<CalendarPanel>(); }), 6);
+            Right2(Btn(Ui.Glyph("\uE9E9", 14), "Controles", delegate { Flyout.Toggle<ControlPanel>(); }), 0);
             Right2(Btn(Ui.Glyph("\uE721", 13), "Buscar apps", delegate { Program.Pad.Toggle(); }), 0);
-            Right2(Btn(net, "Rede", delegate { Shell.Launch2("ms-settings:network"); }), 0);
+            Right2(Btn(net, "Rede e Bluetooth", delegate { Flyout.Toggle<ControlPanel>(); }), 0);
             StackPanel bp = new StackPanel { Orientation = Orientation.Horizontal }; batText.Margin = new Thickness(0, 0, 5, 0); bp.Children.Add(batText); bp.Children.Add(bat);
             batBox = Btn(bp, "Bateria", delegate { Shell.Launch2("ms-settings:batterysaver"); }); Right2(batBox, 0);
             Right2(Btn(tray, "Mostrar ou esconder a barra do Windows", delegate { Cfg.Set("hidetaskbar", !Cfg.On("hidetaskbar", false)); Taskbar.Apply(); }), 0);
             stats.Foreground = Ui.Brush("#C8FFFFFF"); statBox = Btn(stats, "Abrir o Gerenciador de Tarefas", delegate { Shell.Launch2("taskmgr.exe"); }); Right2(statBox, 0);
+
+            Root.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { if (e.OriginalSource == Root && Flyout.Current != null) Flyout.Current.Leave(null); };
+            Relabel();
 
             SourceInitialized += delegate
             {
@@ -129,11 +132,19 @@ namespace MyDockGlass
             };
             Closed += delegate { timer.Stop(); Unregister(); };
         }
-        static Border Btn(FrameworkElement c, string tip, Action act)
+        public void Relabel()
+        {
+            L.Tag(this); foreach (KeyValuePair<Border, string> t in tips) { t.Key.ToolTip = L.T(t.Value); System.Windows.Automation.AutomationProperties.SetName(t.Key, L.T(t.Value)); }
+            if (IsLoaded) Tick();
+        }
+        public string[] Tips { get { return tips.Select(t => t.Value).ToArray(); } }
+        // Usado pela demonstracao: centro de um botao na tela, em pixels.
+        public POINT CenterOf(string tip) { Border b = tips.First(x => x.Value == tip).Key; Point c = b.PointToScreen(new Point(b.ActualWidth / 2, b.ActualHeight / 2)); POINT p = new POINT(); p.X = (int)c.X; p.Y = (int)c.Y; return p; }
+        Border Btn(FrameworkElement c, string tip, Action act)
         {
             c.HorizontalAlignment = HorizontalAlignment.Center;
-            Border b = new Border { Child = c, Padding = new Thickness(9, 0, 9, 1), Margin = new Thickness(0, 2, 0, 2), CornerRadius = new CornerRadius(5), Background = Brushes.Transparent, ToolTip = tip };
-            System.Windows.Automation.AutomationProperties.SetName(b, tip);
+            Border b = new Border { Child = c, Padding = new Thickness(9, 0, 9, 1), Margin = new Thickness(0, 2, 0, 2), CornerRadius = new CornerRadius(5), Background = Brushes.Transparent };
+            tips.Add(new KeyValuePair<Border, string>(b, tip));
             b.MouseEnter += delegate { b.Background = Ui.Brush("#33FFFFFF"); }; b.MouseLeave += delegate { b.Background = Brushes.Transparent; };
             if (act != null) b.MouseLeftButtonUp += delegate { act(); };
             return b;
@@ -166,11 +177,11 @@ namespace MyDockGlass
         // ---- conteudo
         public void Tick()
         {
-            clock.Text = DateTime.Now.ToString("ddd d 'de' MMM  HH:mm", Pt).Replace(".", "");
+            clock.Text = L.ShortDate(DateTime.Now) + "  " + L.Time(DateTime.Now);
             IntPtr f = N.GetForegroundWindow();
             bool fs = N.IsFullscreen(f);
             if (fs != hiddenForGame && hwnd != IntPtr.Zero) { hiddenForGame = fs; N.ShowWindow(hwnd, fs ? 0 : 4); if (!fs) N.SetWindowPos(hwnd, N.TOPMOST, 0, 0, 0, 0, 0x13); }
-            if (N.IsDesktop(f)) { target = IntPtr.Zero; app.Text = "Área de trabalho"; }
+            if (N.IsDesktop(f)) { target = IntPtr.Zero; app.Text = L.T("Área de trabalho"); }
             else if (!WinList.IsOurs(f) && f != target) { target = f; app.Text = NameOf(f); }
             if (n++ % 5 != 0) return;
 
@@ -205,30 +216,30 @@ namespace MyDockGlass
         ContextMenu SystemMenu()
         {
             ContextMenu m = Ui.Menu();
-            Ui.Item(m, "Sobre este computador", delegate { Shell.Launch2("ms-settings:about"); }); Ui.Sep(m);
-            Ui.Item(m, "Configurações do Windows…", delegate { Shell.Launch2("ms-settings:"); });
+            Ui.Item(m, L.T("Sobre este computador"), delegate { Shell.Launch2("ms-settings:about"); }); Ui.Sep(m);
+            Ui.Item(m, L.T("Configurações do Windows…"), delegate { Shell.Launch2("ms-settings:"); });
             Ui.Item(m, "Microsoft Store…", delegate { Shell.Launch2("ms-windows-store:"); });
-            Ui.Item(m, "Ajustes do MyDockGlass…", delegate { SettingsWindow.Open(); }); Ui.Sep(m);
-            Ui.Item(m, "Gerenciador de Tarefas…", delegate { Shell.Launch2("taskmgr.exe"); });
-            Ui.Item(m, "Menu Iniciar do Windows", delegate { N.Keys(0x5B); }); Ui.Sep(m);
-            Ui.Item(m, "Repouso", delegate { System.Windows.Forms.Application.SetSuspendState(System.Windows.Forms.PowerState.Suspend, false, false); });
-            Ui.Item(m, "Reiniciar…", delegate { Power("reiniciar", "/r /t 0"); });
-            Ui.Item(m, "Desligar…", delegate { Power("desligar", "/s /t 0"); }); Ui.Sep(m);
-            Ui.Item(m, "Bloquear tela", delegate { N.LockWorkStation(); });
+            Ui.Item(m, L.T("Ajustes do MyDockGlass…"), delegate { SettingsWindow.Open(); }); Ui.Sep(m);
+            Ui.Item(m, L.T("Gerenciador de Tarefas…"), delegate { Shell.Launch2("taskmgr.exe"); });
+            Ui.Item(m, L.T("Menu Iniciar do Windows"), delegate { N.Keys(0x5B); }); Ui.Sep(m);
+            Ui.Item(m, L.T("Repouso"), delegate { System.Windows.Forms.Application.SetSuspendState(System.Windows.Forms.PowerState.Suspend, false, false); });
+            Ui.Item(m, L.T("Reiniciar…"), delegate { Power(L.T("Quer mesmo reiniciar o computador agora?"), "/r /t 0"); });
+            Ui.Item(m, L.T("Desligar…"), delegate { Power(L.T("Quer mesmo desligar o computador agora?"), "/s /t 0"); }); Ui.Sep(m);
+            Ui.Item(m, L.T("Bloquear tela"), delegate { N.LockWorkStation(); });
             return m;
         }
-        static void Power(string verb, string args)
+        static void Power(string question, string args)
         {
-            if (MessageBox.Show("Quer mesmo " + verb + " o computador agora?", "MyDockGlass", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+            if (MessageBox.Show(question, "MyDockGlass", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
                 Process.Start(new ProcessStartInfo("shutdown.exe", args) { CreateNoWindow = true, UseShellExecute = false });
         }
         ContextMenu AppMenu()
         {
             ContextMenu m = Ui.Menu(); IntPtr h = target; bool ok = h != IntPtr.Zero && N.IsWindow(h);
-            Ui.Item(m, "Minimizar", delegate { N.ShowWindowAsync(h, 6); }).IsEnabled = ok;
-            Ui.Item(m, ok && N.IsZoomed(h) ? "Restaurar tamanho" : "Maximizar", delegate { N.ShowWindowAsync(h, N.IsZoomed(h) ? 9 : 3); }).IsEnabled = ok;
+            Ui.Item(m, L.T("Minimizar"), delegate { N.ShowWindowAsync(h, 6); }).IsEnabled = ok;
+            Ui.Item(m, ok && N.IsZoomed(h) ? L.T("Restaurar tamanho") : L.T("Maximizar"), delegate { N.ShowWindowAsync(h, N.IsZoomed(h) ? 9 : 3); }).IsEnabled = ok;
             Ui.Sep(m);
-            Ui.Item(m, "Fechar janela", delegate { N.PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); }).IsEnabled = ok;
+            Ui.Item(m, L.T("Fechar janela"), delegate { N.PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); }).IsEnabled = ok;
             return m;
         }
     }
@@ -289,6 +300,73 @@ namespace MyDockGlass
             q.Enqueue(delegate { log.Add("continua aberto: " + p.Opened); p.Dismiss(); });
             q.Enqueue(delegate { File.WriteAllLines(System.IO.Path.Combine(dir, "pastas.txt"), log.ToArray()); Program.Quit(); });
             Play(q, log, delegate { return p.Apps.Count > 0; });
+        }
+        // Abre os paineis de calendario e de controles. O volume muda 2% por um instante e volta.
+        public static void DemoPanels(string dir)
+        {
+            Directory.CreateDirectory(dir); List<string> log = new List<string>(); Queue<Action> q = new Queue<Action>(); Flyout old = null;
+            q.Enqueue(delegate { Flyout.Toggle<CalendarPanel>(); });
+            q.Enqueue(delegate { Grab(dir, "c1-calendario"); CalendarPanel c = (CalendarPanel)Flyout.Current; string a = c.Label; c.Move(1); log.Add("mes: " + a + " -> " + c.Label); });
+            q.Enqueue(delegate { Grab(dir, "c2-proximo-mes"); old = Flyout.Current; Flyout.Toggle<ControlPanel>(); });
+            q.Enqueue(delegate { }); q.Enqueue(delegate { });
+            q.Enqueue(async delegate { Grab(dir, "c3-controles"); log.Add("trocou de painel: " + (!old.IsVisible && Flyout.Current is ControlPanel)); string s = await ((ControlPanel)Flyout.Current).Check(); log.Add(s); });
+            q.Enqueue(delegate { }); q.Enqueue(delegate { old = Flyout.Current; Flyout.Toggle<ControlPanel>(); });
+            q.Enqueue(delegate { log.Add("segundo clique fecha: " + (Flyout.Current == null && !old.IsVisible)); File.WriteAllLines(System.IO.Path.Combine(dir, "paineis.txt"), log.ToArray()); Program.Quit(); });
+            Play(q, log, delegate { return Program.Bar != null; });
+        }
+        static IEnumerable<TextBlock> Texts(DependencyObject o)
+        {
+            TextBlock t = o as TextBlock; if (t != null) yield return t;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++) foreach (TextBlock x in Texts(VisualTreeHelper.GetChild(o, i))) yield return x;
+        }
+        // Procura texto cortado ou que ficou em portugues.
+        static void Inspect(FrameworkElement e, string where, List<string> log)
+        {
+            foreach (TextBlock t in Texts(e).Where(x => x.Text.Length > 0 && x.IsVisible | x.ActualWidth > 0))
+            {
+                if (L.T(t.Text) != t.Text) log.Add(where + ": NAO TRADUZIDO " + t.Text);
+                TextBlock free = new TextBlock { Text = t.Text, FontFamily = t.FontFamily, FontSize = t.FontSize, FontWeight = t.FontWeight, Language = t.Language }; free.Measure(new Size(9999, 9999));
+                if (t.TextWrapping == TextWrapping.NoWrap && free.DesiredSize.Width > t.ActualWidth + 1) log.Add(where + ": CORTADO " + t.Text + " (" + free.DesiredSize.Width.ToString("0") + " em " + t.ActualWidth.ToString("0") + ")");
+            }
+        }
+        // Troca o idioma pela janela de ajustes e depois desenha todas as telas em todos os idiomas.
+        public static void DemoLangs(string dir)
+        {
+            Directory.CreateDirectory(dir); List<string> log = new List<string>(); Queue<Action> q = new Queue<Action>(); SettingsWindow w = null;
+            q.Enqueue(delegate { log.Add("automatico: " + L.Name + "; dicas sem traducao: " + Program.Bar.Tips.Count(t => !L.Has(t))); w = SettingsWindow.Open(); w.Go(4); });
+            q.Enqueue(delegate { w.Find<Button>(0).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); });
+            q.Enqueue(delegate { Grab(dir, "i1-menu"); ((MenuItem)w.LangMenu.Items[3]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)); w.LangMenu.IsOpen = false; });
+            q.Enqueue(delegate { Grab(dir, "i2-ingles"); log.Add("trocou ao vivo: " + L.Name + ", " + w.Title + ", " + Program.Dock.Find("@pad").Name + ", gravado " + Cfg.Get("lang", "?")); w.Close(); Program.Pad.Toggle(); });
+            q.Enqueue(delegate { Grab(dir, "i3-grade"); Program.Pad.Dismiss(); });
+            foreach (string code in L.Codes)
+            {
+                string c = code; q.Enqueue(delegate
+                {
+                    Cfg.Set("lang", c); Program.Relabel(); SettingsWindow s = new SettingsWindow(); s.Content = null;
+                    for (int i = 0; i < 5; i++) { s.Go(i); Panel o = s.Root.Parent as Panel; if (o != null) o.Children.Clear(); Shot(s.Root, 760, i == 0 ? 540 : 560, System.IO.Path.Combine(dir, c + "-" + i + ".png")); Inspect(s.Root, c + " ajustes " + i, log); }
+                    foreach (Flyout f in new Flyout[] { new CalendarPanel(), new ControlPanel() }) { string n = f.GetType().Name; FrameworkElement e = f.Take(); Shot(e, 358, f is CalendarPanel ? 440 : 290, System.IO.Path.Combine(dir, c + "-" + n + ".png")); Inspect(e, c + " " + n, log); f.Close(); }
+                    Inspect(Program.Bar.Root, c + " barra", log); log.Add(c + " ok");
+                });
+            }
+            q.Enqueue(delegate { File.WriteAllLines(System.IO.Path.Combine(dir, "idiomas.txt"), log.ToArray()); Program.Quit(); });
+            Play(q, log, delegate { return Program.Pad.Apps.Count > 0; });
+        }
+        // Clica de verdade no mesmo botao duas vezes: a segunda precisa fechar. Move o mouse por alguns segundos e devolve.
+        [DllImport("user32")] static extern bool SetCursorPos(int x, int y);
+        [DllImport("user32")] static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e);
+        static void RealClick(POINT p) { SetCursorPos(p.X, p.Y); mouse_event(2, 0, 0, 0, IntPtr.Zero); mouse_event(4, 0, 0, 0, IntPtr.Zero); }
+        public static void DemoClicks(string dir)
+        {
+            Directory.CreateDirectory(dir); List<string> log = new List<string>(); Queue<Action> q = new Queue<Action>(); DockWindow d = Program.Dock; POINT home; N.GetCursorPos(out home); Cfg.Set("hide", "never");
+            q.Enqueue(delegate { });
+            foreach (string b in new[] { "grade", "Calendário", "Controles" })
+            {
+                string n = b; Action click = delegate { RealClick(n == "grade" ? d.CenterOf(d.Find("@pad")) : Program.Bar.CenterOf(n)); }; Func<bool> open = delegate { return n == "grade" ? Program.Pad.Opened : Flyout.Current != null; };
+                q.Enqueue(click); q.Enqueue(delegate { log.Add(n + ": clique 1 abre: " + open()); click(); }); q.Enqueue(delegate { log.Add(n + ": clique 2 fecha: " + !open()); click(); });
+                q.Enqueue(delegate { log.Add(n + ": clique 3 abre: " + open()); click(); }); q.Enqueue(delegate { log.Add(n + ": clique 4 fecha: " + !open()); Program.Pad.Dismiss(); if (Flyout.Current != null) Flyout.Current.Leave(null); }); q.Enqueue(delegate { });
+            }
+            q.Enqueue(delegate { SetCursorPos(home.X, home.Y); File.WriteAllLines(System.IO.Path.Combine(dir, "cliques.txt"), log.ToArray()); Program.Quit(); });
+            Play(q, log, delegate { return Program.Pad.Apps.Count > 0; });
         }
         // Liga a opcao de inicio pela propria janela de ajustes. So roda com MYDOCKGLASS_RAIZ definido.
         public static void DemoStart()

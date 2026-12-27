@@ -51,7 +51,7 @@ namespace MyDockGlass
             tip.Background = Ui.Brush("#EB2A2A2E"); tip.BorderBrush = Ui.Brush("#3DFFFFFF"); tip.BorderThickness = new Thickness(1);
             tip.CornerRadius = new CornerRadius(7); tip.Padding = new Thickness(11, 4, 11, 5); tip.Child = tipText; tip.IsHitTestVisible = false; tip.Visibility = Visibility.Hidden;
             Root.Children.Add(bar); Root.Children.Add(tip); Panel.SetZIndex(tip, 50);
-            LoadPins(); Metrics(); Arrange();
+            L.Tag(this); LoadPins(); Metrics(); Arrange();
 
             SourceInitialized += OnReady;
             Closed += delegate { Program.Quit(); poll.Stop(); refresh.Stop(); CompositionTarget.Rendering -= OnRender; };
@@ -75,10 +75,10 @@ namespace MyDockGlass
         void LoadPins()
         {
             if (Cfg.Fresh) { Cfg.Pins.AddRange(Defaults.Where(i => Shell.InAppsFolder(i) && !Shell.Dead(i))); Cfg.Set("iniciado", true); }
-            items.Add(Make(Kind.Pad, "@pad", "Grade de apps"));
+            items.Add(Make(Kind.Pad, "@pad", L.T("Grade de apps")));
             foreach (string id in Cfg.Pins) if (Shell.Exists(id) && !Shell.Dead(id)) { DockItem d = Make(Kind.App, id, null); d.Pinned = true; items.Add(d); }
             items.Add(Make(Kind.Sep, "@sep1", "")); items.Add(Make(Kind.Sep, "@sep2", ""));
-            items.Add(Make(Kind.Trash, "shell:RecycleBinFolder", "Lixeira"));
+            items.Add(Make(Kind.Trash, "shell:RecycleBinFolder", L.T("Lixeira")));
             foreach (DockItem d in items) d.Appear = 1;
             items.First(i => i.Id == "@sep1").Appear = 0;
         }
@@ -103,6 +103,11 @@ namespace MyDockGlass
             }
             Root.Children.Add(d.Mark);
             return d;
+        }
+        public void Relabel()
+        {
+            L.Tag(this);
+            foreach (DockItem d in items.Where(i => i.Kind == Kind.Pad || i.Kind == Kind.Trash)) { d.Name = d.Kind == Kind.Pad ? L.T("Grade de apps") : L.T("Lixeira"); System.Windows.Automation.AutomationProperties.SetName(d.Host, d.Name); }
         }
         void SetIcon(DockItem d)
         {
@@ -367,7 +372,7 @@ namespace MyDockGlass
 
         Point Cursor2() { POINT p; N.GetCursorPos(out p); return new Point((p.X - mon.Mon.L) / dpi, p.Y / dpi - winTop); }
 
-        void OnDown(object s, MouseButtonEventArgs e) { pressAt = Cursor2(); pressed = At(pressAt.X); if (pressed != null) Root.CaptureMouse(); Wake(); }
+        void OnDown(object s, MouseButtonEventArgs e) { pressAt = Cursor2(); pressed = At(pressAt.X); if (pressed != null) Root.CaptureMouse(); else Program.Pad.Dismiss(); Wake(); }
         void OnMove(object s, MouseEventArgs e)
         {
             if (pressed == null || !Root.IsMouseCaptured) return;
@@ -400,6 +405,7 @@ namespace MyDockGlass
         void Click(DockItem it)
         {
             if (it.Kind == Kind.Pad) { Program.Pad.Toggle(); return; }
+            Program.Pad.Dismiss();
             if (it.Kind == Kind.Trash) { Shell.Launch(it.Id); return; }
             it.Windows = it.Windows.Where(w => N.IsWindow(w.H)).ToList();
             if (it.Windows.Count == 0) { Open(it); return; }
@@ -427,19 +433,19 @@ namespace MyDockGlass
             if (it == null || it.Kind == Kind.Pad) Settings(m);
             else if (it.Kind == Kind.Trash)
             {
-                Ui.Item(m, "Abrir", delegate { Shell.Launch(it.Id); });
-                Ui.Item(m, "Esvaziar Lixeira…", delegate { N.SHEmptyRecycleBin(IntPtr.Zero, null, 0); }).IsEnabled = trashFull; // o Windows pede confirmacao
+                Ui.Item(m, L.T("Abrir"), delegate { Shell.Launch(it.Id); });
+                Ui.Item(m, L.T("Esvaziar Lixeira…"), delegate { N.SHEmptyRecycleBin(IntPtr.Zero, null, 0); }).IsEnabled = trashFull; // o Windows pede confirmacao
             }
             else
             {
                 foreach (WinInfo w in it.Windows.Take(12)) { IntPtr h = w.H; Ui.Item(m, w.Title, delegate { WinList.Activate(h); }); }
                 if (it.Windows.Count > 0) Ui.Sep(m);
-                Ui.Item(m, it.Windows.Count > 0 ? "Nova janela" : "Abrir", delegate { Open(it); });
-                Ui.Item(m, "Manter no Dock", delegate { it.Pinned = !it.Pinned; Arrange(); SavePins(); Sync(); Wake(); }, it.Pinned);
+                Ui.Item(m, it.Windows.Count > 0 ? L.T("Nova janela") : L.T("Abrir"), delegate { Open(it); });
+                Ui.Item(m, L.T("Manter no Dock"), delegate { it.Pinned = !it.Pinned; Arrange(); SavePins(); Sync(); Wake(); }, it.Pinned);
                 if (it.Windows.Count > 0)
                 {
                     Ui.Sep(m);
-                    Ui.Item(m, it.Windows.Count > 1 ? "Fechar todas as janelas" : "Fechar", delegate { foreach (WinInfo w in it.Windows) N.PostMessage(w.H, 0x10, IntPtr.Zero, IntPtr.Zero); });
+                    Ui.Item(m, it.Windows.Count > 1 ? L.T("Fechar todas as janelas") : L.T("Fechar"), delegate { foreach (WinInfo w in it.Windows) N.PostMessage(w.H, 0x10, IntPtr.Zero, IntPtr.Zero); });
                 }
             }
             ShowMenu(m, Root, it != null ? it.X : p.X, H - Gutter - BarH + PadT - (it != null ? it.Size - Gap - S : 0) - 6, PlacementMode.Top);
@@ -456,27 +462,27 @@ namespace MyDockGlass
 
         public void Settings(ItemsControl m)
         {
-            Ui.Item(m, "Todos os ajustes…", delegate { SettingsWindow.Open(); }); Ui.Sep(m);
-            MenuItem size = Ui.Item(m, "Tamanho", null);
-            foreach (var o in new[] { new { t = "Pequeno", v = "40" }, new { t = "Médio", v = "50" }, new { t = "Grande", v = "62" } })
+            Ui.Item(m, L.T("Todos os ajustes…"), delegate { SettingsWindow.Open(); }); Ui.Sep(m);
+            MenuItem size = Ui.Item(m, L.T("Tamanho"), null);
+            foreach (var o in new[] { new { t = L.T("Pequeno"), v = "40" }, new { t = L.T("Médio"), v = "50" }, new { t = L.T("Grande"), v = "62" } })
             { string v = o.v; Ui.Item(size, o.t, delegate { Cfg.Set("size", v); Reload(false); }, Cfg.Get("size", "50") == v); }
-            MenuItem zoom = Ui.Item(m, "Zoom ao passar o mouse", null);
-            foreach (var o in new[] { new { t = "Desligado", v = "1" }, new { t = "Suave", v = "1.4" }, new { t = "Normal", v = "1.75" }, new { t = "Forte", v = "2.2" } })
+            MenuItem zoom = Ui.Item(m, L.T("Zoom ao passar o mouse"), null);
+            foreach (var o in new[] { new { t = L.T("Desligado"), v = "1" }, new { t = L.T("Suave"), v = "1.4" }, new { t = L.T("Normal"), v = "1.75" }, new { t = L.T("Forte"), v = "2.2" } })
             { string v = o.v; Ui.Item(zoom, o.t, delegate { Cfg.Set("mag", v); Reload(false); }, Cfg.Get("mag", "1.75") == v); }
-            MenuItem hide = Ui.Item(m, "Ocultar o Dock", null);
-            foreach (var o in new[] { new { t = "Quando uma janela encostar", v = "smart" }, new { t = "Sempre", v = "always" }, new { t = "Nunca", v = "never" } })
+            MenuItem hide = Ui.Item(m, L.T("Ocultar o Dock"), null);
+            foreach (var o in new[] { new { t = L.T("Quando uma janela encostar"), v = "smart" }, new { t = L.T("Sempre"), v = "always" }, new { t = L.T("Nunca"), v = "never" } })
             { string v = o.v; Ui.Item(hide, o.t, delegate { Cfg.Set("hide", v); Wake(); }, Cfg.Get("hide", "smart") == v); }
             Ui.Sep(m);
-            Toggle(m, "Ícones em blocos arredondados", "tiles", true, delegate { Reload(true); Program.Pad.Reset(); });
-            Toggle(m, "Fundo de vidro desfocado", "blur", true, delegate { Reload(false); });
-            Toggle(m, "Prévias das janelas", "previews", true, null);
-            Toggle(m, "Barra superior", "topbar", true, Program.ShowBar);
-            Toggle(m, "CPU e memória na barra superior", "stats", true, null);
+            Toggle(m, L.T("Ícones em blocos arredondados"), "tiles", true, delegate { Reload(true); Program.Pad.Reset(); });
+            Toggle(m, L.T("Fundo de vidro desfocado"), "blur", true, delegate { Reload(false); });
+            Toggle(m, L.T("Prévias das janelas"), "previews", true, null);
+            Toggle(m, L.T("Barra superior"), "topbar", true, Program.ShowBar);
+            Toggle(m, L.T("CPU e memória na barra superior"), "stats", true, null);
             Ui.Sep(m);
-            Toggle(m, "Esconder a barra do Windows", "hidetaskbar", false, delegate { Taskbar.Apply(); Position(false); });
-            Ui.Item(m, "Iniciar com o Windows", delegate { Program.AutoStart = !Program.AutoStart; }, Program.AutoStart);
+            Toggle(m, L.T("Esconder a barra do Windows"), "hidetaskbar", false, delegate { Taskbar.Apply(); Position(false); });
+            Ui.Item(m, L.T("Iniciar com o Windows"), delegate { Program.AutoStart = !Program.AutoStart; }, Program.AutoStart);
             Ui.Sep(m);
-            Ui.Item(m, "Encerrar o MyDockGlass", Program.Quit);
+            Ui.Item(m, L.T("Encerrar o MyDockGlass"), Program.Quit);
         }
         static void Toggle(ItemsControl m, string text, string key, bool def, Action after)
         {

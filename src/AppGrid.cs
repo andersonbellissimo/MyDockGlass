@@ -18,7 +18,7 @@ namespace MyDockGlass
 {
     public class PadFolder
     {
-        public string Name = "Nova pasta"; public List<string> Ids = new List<string>();
+        public string Name = L.T("Nova pasta"); public List<string> Ids = new List<string>();
         public string Line { get { return Name + "|" + string.Join("|", Ids.ToArray()); } }
         public static PadFolder Parse(string s) { string[] p = s.Split('|'); return new PadFolder { Name = p[0], Ids = p.Skip(1).Where(x => x.Length > 0).ToList() }; }
     }
@@ -33,7 +33,7 @@ namespace MyDockGlass
         readonly ScaleTransform zoom = new ScaleTransform(1, 1); readonly Glass glass = new Glass();
         readonly UniformGrid grid = new UniformGrid { Columns = Cols, Rows = Rows };
         readonly StackPanel dots = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-        readonly TextBox box = new TextBox(); readonly TextBlock hint = Ui.Text("Buscar", 14, false), empty = Ui.Text("", 18, false);
+        readonly TextBox box = new TextBox(); readonly TextBlock hint = Ui.Text(L.T("Buscar"), 14, false), empty = Ui.Text("", 18, false);
         readonly Grid overlay = new Grid { Visibility = Visibility.Collapsed, Focusable = true, FocusVisualStyle = null };
         readonly Canvas air = new Canvas { IsHitTestVisible = false }; readonly Image ghost = new Image { Width = 80, Height = 80, Opacity = .95, Visibility = Visibility.Collapsed };
 
@@ -46,11 +46,11 @@ namespace MyDockGlass
         public AppGrid(bool load)
         {
             folders = Cfg.Folders.Select(PadFolder.Parse).ToList();
-            Title = "Grade de apps"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; Background = Brushes.Transparent; ShowInTaskbar = false; Topmost = true; Content = Root;
+            Title = L.T("Grade de apps"); WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; Background = Brushes.Transparent; ShowInTaskbar = false; Topmost = true; Content = Root;
             Root.Children.Add(new Border { Background = Ui.Brush("#33000000"), IsHitTestVisible = false }); Root.Children.Add(stage); stage.RenderTransform = zoom;
             stage.RowDefinitions.Add(new RowDefinition { Height = new GridLength(96) }); stage.RowDefinitions.Add(new RowDefinition()); stage.RowDefinitions.Add(new RowDefinition { Height = new GridLength(168) });
 
-            Plain(box, 14); System.Windows.Automation.AutomationProperties.SetName(box, "Buscar apps");
+            Plain(box, 14); System.Windows.Automation.AutomationProperties.SetName(box, L.T("Buscar apps"));
             DockPanel sp = new DockPanel(); TextBlock lens = Ui.Glyph("\uE721", 13); lens.Margin = new Thickness(11, 0, 7, 0); sp.Children.Add(lens);
             Grid tg = new Grid(); hint.Opacity = .6; hint.Margin = new Thickness(3, 0, 0, 1); hint.IsHitTestVisible = false; tg.Children.Add(hint); tg.Children.Add(box); sp.Children.Add(tg);
             Border search = new Border { Width = 270, Height = 34, CornerRadius = new CornerRadius(9), Background = Ui.Brush("#2EFFFFFF"), BorderBrush = Ui.Brush("#40FFFFFF"), BorderThickness = new Thickness(1), Child = sp, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center };
@@ -70,8 +70,9 @@ namespace MyDockGlass
             Deactivated += delegate { if (Program.Dock == null || menus == 0) Dismiss(); };
             SourceInitialized += delegate { N.MakeOverlay(this, false); N.GpuAlpha(this); };
             flip.Interval = TimeSpan.FromMilliseconds(650); flip.Tick += delegate { if (dragging && edge != 0) Go(edge); else flip.Stop(); };
-            if (load) Reset();
+            L.Tag(this); if (load) Reset();
         }
+        public void Relabel() { L.Tag(this); Title = L.T("Grade de apps"); hint.Text = L.T("Buscar"); System.Windows.Automation.AutomationProperties.SetName(box, L.T("Buscar apps")); CloseFolder(); Fill(); }
         static void Plain(TextBox t, double size)
         {
             t.Background = Brushes.Transparent; t.BorderThickness = new Thickness(0); t.Foreground = Brushes.White; t.CaretBrush = Brushes.White; t.FontSize = size; t.FontFamily = Ui.Font; t.VerticalContentAlignment = VerticalAlignment.Center;
@@ -126,14 +127,14 @@ namespace MyDockGlass
         public void Fill()
         {
             List<Cell> f = Found(); page = Math.Max(0, Math.Min(page, (f.Count - 1) / PerPage)); grid.Children.Clear(); dots.Children.Clear(); cells.Clear(); target = null;
-            empty.Text = apps.Count == 0 ? "Carregando apps…" : "Nenhum app encontrado"; empty.Visibility = f.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            empty.Text = apps.Count == 0 ? L.T("Carregando apps…") : L.T("Nenhum app encontrado"); empty.Visibility = f.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             bool first = box.Text.Trim().Length > 0;
             foreach (Cell c in f.Skip(page * PerPage).Take(PerPage)) { Build(c, null, first); cells.Add(c); grid.Children.Add(c.Box); first = false; }
             int pages = (f.Count + PerPage - 1) / PerPage;
             if (pages > 1) for (int i = 0; i < pages; i++)
                 {
                     int n = i; Border hit = new Border { Background = Ui.Brush("#01000000"), Padding = new Thickness(6), Child = new Ellipse { Width = 7, Height = 7, Fill = Brushes.White, Opacity = i == page ? 1 : .35 } };
-                    System.Windows.Automation.AutomationProperties.SetName(hit, "Página " + (i + 1));
+                    System.Windows.Automation.AutomationProperties.SetName(hit, L.T("Página {0}", i + 1));
                     hit.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; Go(n - page); }; dots.Children.Add(hit);
                 }
         }
@@ -154,7 +155,7 @@ namespace MyDockGlass
             Brush idle = selected ? Ui.Brush("#33FFFFFF") : Ui.Brush("#01000000");
             Border b = new Border { Child = p, CornerRadius = new CornerRadius(14), Padding = new Thickness(0, 8, 0, 8), Background = idle, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, ToolTip = name, RenderTransformOrigin = new Point(.5, .5) };
             if (dragging && c.App != null && c.App == held) b.Opacity = .25;
-            System.Windows.Automation.AutomationProperties.SetName(b, c.App != null ? name : "Pasta " + name); c.Box = b;
+            System.Windows.Automation.AutomationProperties.SetName(b, c.App != null ? name : L.T("Pasta {0}", name)); c.Box = b;
             b.MouseEnter += delegate { if (!dragging) b.Background = Ui.Brush("#26FFFFFF"); }; b.MouseLeave += delegate { if (!dragging) b.Background = idle; };
             b.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e) { if (c.App != null) Press(c.App, owner, e.GetPosition(Root)); };
             b.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; if (c.App != null) Run(c.App); else OpenFolder(c.Folder, false); };
@@ -163,19 +164,19 @@ namespace MyDockGlass
         void AppMenu(ContextMenu m, AppEntry a)
         {
             PadFolder now = folders.FirstOrDefault(f => f.Ids.Contains(a.Id));
-            Ui.Item(m, "Abrir", delegate { Run(a); }); Ui.Item(m, "Adicionar ao Dock", delegate { Program.Dock.Pin(a.Id); }); Ui.Sep(m);
-            MenuItem to = Ui.Item(m, "Mover para a pasta", null);
+            Ui.Item(m, L.T("Abrir"), delegate { Run(a); }); Ui.Item(m, L.T("Adicionar ao Dock"), delegate { Program.Dock.Pin(a.Id); }); Ui.Sep(m);
+            MenuItem to = Ui.Item(m, L.T("Mover para a pasta"), null);
             foreach (PadFolder f in folders.Where(x => x != now)) { PadFolder g = f; Ui.Item(to, g.Name, delegate { Put(a.Id, g); CloseFolder(); Fill(); }); }
             if (to.Items.Count > 0) Ui.Sep(to);
-            Ui.Item(to, "Nova pasta…", delegate { PadFolder g = new PadFolder(); folders.Add(g); Put(a.Id, g); Fill(); OpenFolder(g, true); });
-            if (now != null) Ui.Item(m, "Tirar da pasta", delegate { Put(a.Id, null); CloseFolder(); Fill(); });
+            Ui.Item(to, L.T("Nova pasta…"), delegate { PadFolder g = new PadFolder(); folders.Add(g); Put(a.Id, g); Fill(); OpenFolder(g, true); });
+            if (now != null) Ui.Item(m, L.T("Tirar da pasta"), delegate { Put(a.Id, null); CloseFolder(); Fill(); });
             Ui.Sep(m); bool hid = Cfg.Hidden.Contains(a.Id);
-            Ui.Item(m, hid ? "Voltar a mostrar na grade de apps" : "Ocultar da grade de apps", delegate { if (hid) Cfg.Hidden.Remove(a.Id); else { Cfg.Hidden.Add(a.Id); Put(a.Id, null); } Cfg.Save(); CloseFolder(); Fill(); });
+            Ui.Item(m, hid ? L.T("Voltar a mostrar na grade de apps") : L.T("Ocultar da grade de apps"), delegate { if (hid) Cfg.Hidden.Remove(a.Id); else { Cfg.Hidden.Add(a.Id); Put(a.Id, null); } Cfg.Save(); CloseFolder(); Fill(); });
         }
         void FolderMenu(ContextMenu m, PadFolder f)
         {
-            Ui.Item(m, "Abrir", delegate { OpenFolder(f, false); }); Ui.Item(m, "Renomear", delegate { OpenFolder(f, true); }); Ui.Sep(m);
-            Ui.Item(m, "Desfazer pasta", delegate { folders.Remove(f); SaveFolders(); Fill(); });
+            Ui.Item(m, L.T("Abrir"), delegate { OpenFolder(f, false); }); Ui.Item(m, L.T("Renomear"), delegate { OpenFolder(f, true); }); Ui.Sep(m);
+            Ui.Item(m, L.T("Desfazer pasta"), delegate { folders.Remove(f); SaveFolders(); Fill(); });
         }
         void Run(AppEntry a) { Dismiss(); Shell.Launch(a.Id); }
 
@@ -194,8 +195,8 @@ namespace MyDockGlass
         {
             shown = f; overlay.Children.Clear(); inner.Clear();
             Border shade = new Border { Background = Ui.Brush("#40000000") }; shade.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e) { e.Handled = true; CloseFolder(); }; overlay.Children.Add(shade);
-            title = new TextBox { Text = f.Name, MaxLength = 40, TextAlignment = TextAlignment.Center, Width = 420, Margin = new Thickness(0, 0, 0, 14), HorizontalAlignment = HorizontalAlignment.Center, ToolTip = "Clique para renomear" }; Plain(title, 27);
-            System.Windows.Automation.AutomationProperties.SetName(title, "Nome da pasta"); TextBox mine = title; title.LostKeyboardFocus += delegate { Rename(f, mine); };
+            title = new TextBox { Text = f.Name, MaxLength = 40, TextAlignment = TextAlignment.Center, Width = 420, Margin = new Thickness(0, 0, 0, 14), HorizontalAlignment = HorizontalAlignment.Center, ToolTip = L.T("Clique para renomear") }; Plain(title, 27);
+            System.Windows.Automation.AutomationProperties.SetName(title, L.T("Nome da pasta")); TextBox mine = title; title.LostKeyboardFocus += delegate { Rename(f, mine); };
             List<AppEntry> l = Inside(f); WrapPanel wrap = new WrapPanel { Width = 146 * Math.Max(3, Math.Min(5, l.Count)) };
             foreach (AppEntry a in l) { Cell c = new Cell { App = a }; Build(c, f, false); c.Box.Margin = new Thickness(9, 6, 9, 6); inner.Add(c); wrap.Children.Add(c.Box); }
             panel = new Border { CornerRadius = new CornerRadius(34), Background = Ui.Brush("#4DFFFFFF"), BorderBrush = Ui.Brush("#40FFFFFF"), BorderThickness = new Thickness(1), Padding = new Thickness(22, 18, 22, 18), HorizontalAlignment = HorizontalAlignment.Center, Child = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, MaxHeight = 420, Content = wrap, Focusable = false } };
@@ -207,7 +208,7 @@ namespace MyDockGlass
         }
         void Rename(PadFolder f, TextBox t)
         {
-            string s = t.Text.Replace("|", " ").Trim(); if (s.Length == 0) s = "Pasta"; t.Text = s;
+            string s = t.Text.Replace("|", " ").Trim(); if (s.Length == 0) s = L.T("Pasta"); t.Text = s;
             if (s == f.Name) return; f.Name = s; SaveFolders(); Fill();
         }
         void CloseFolder()

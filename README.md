@@ -42,6 +42,8 @@ Encerre em **Ajustes > Geral > Encerrar**. A barra do Windows volta como estava.
 - **Dock:** zoom ao passar o mouse, ícones arredondados, fundo de vidro com as cores do papel de parede, apps abertos e Lixeira.
 - **Prévias:** pare o mouse em um app aberto para ver a janela ao vivo.
 - **Barra superior:** app ativo, CPU e memória, rede, bateria, busca e relógio.
+- **Idiomas:** português, inglês, espanhol, francês, alemão, italiano, russo, chinês simplificado e japonês. Segue o idioma do Windows ou o que você escolher em Ajustes → Geral.
+- **Painéis:** calendário no relógio e controles de rede, Bluetooth, volume e brilho. O brilho só aparece em telas que aceitam esse controle, como as de notebooks.
 - **Grade de apps:** seus programas em tela cheia, com busca e pastas. Ferramentas internas do Windows e atalhos de programas removidos ficam de fora.
 - **Ajustes:** uma janela para mudar tudo, com efeito na hora.
 
@@ -58,6 +60,8 @@ O MyDockGlass não acessa a internet nem envia dados.
 | Criar uma pasta | Na grade de apps, arraste um app sobre outro e digite o nome |
 | Tirar da pasta | Arraste o app para fora dela |
 | Abrir com o Windows no lugar da barra | **Ajustes > Geral**, primeira opção |
+| Ver o calendário | Clique no relógio da barra superior |
+| Mudar som, rede ou Bluetooth | Clique no ícone de rede ou de controles da barra superior |
 | Reordenar | Arraste os ícones fixados ou use **Ajustes > Apps no Dock** |
 | Abrir outra janela do app | Clique com o botão do meio no ícone |
 
@@ -84,6 +88,8 @@ Isso cria o `MyDockGlass.exe`. Para mexer no código e testar, veja [CONTRIBUTIN
 | `src/Dock.cs` | Dock: zoom, cliques, arrastar e menus |
 | `src/Glass.cs` | Fundo de vidro a partir do papel de parede |
 | `src/AppGrid.cs` | Grade de apps: busca, pastas, arrastar e animação |
+| `src/Lang.cs` | Textos e traduções |
+| `src/Flyouts.cs` | Painéis de calendário e de controles |
 | `src/Panels.cs` | Prévias, barra superior e testes |
 | `src/Settings.cs` | Janela de ajustes |
 

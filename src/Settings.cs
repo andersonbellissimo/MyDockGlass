@@ -29,7 +29,7 @@ namespace MyDockGlass
         public readonly Grid Root = new Grid { Background = Ui.Brush("#1E1E21") };
         readonly StackPanel page = new StackPanel { Margin = new Thickness(26, 0, 26, 24) };
         readonly TextBlock title = Ui.Text("", 19, true); readonly ScrollViewer scroll = new ScrollViewer();
-        readonly List<RadioButton> nav = new List<RadioButton>(); readonly ResourceDictionary res = (ResourceDictionary)XamlReader.Parse(Xaml);
+        readonly List<RadioButton> nav = new List<RadioButton>(); readonly List<TextBlock> navText = new List<TextBlock>(); readonly Button quit, min; readonly ResourceDictionary res = (ResourceDictionary)XamlReader.Parse(Xaml);
         StackPanel card; int section = -1; bool mine;
 
         static readonly string[,] Sections = {
@@ -38,7 +38,7 @@ namespace MyDockGlass
 
         public SettingsWindow()
         {
-            Title = "Ajustes do MyDockGlass"; Width = 760; Height = 540; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.CanMinimize; WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            Width = 760; Height = 540; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.CanMinimize; WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Background = Root.Background; Content = Root; FontFamily = Ui.Font; Foreground = Brushes.White; Icon = Shell.AppGridIcon(); Resources = res;
             Root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(210) }); Root.ColumnDefinitions.Add(new ColumnDefinition());
 
@@ -46,15 +46,15 @@ namespace MyDockGlass
             Border side = new Border { Background = Ui.Brush("#29292D"), BorderBrush = Ui.Brush("#3A3A3F"), BorderThickness = new Thickness(0, 0, 1, 0) }; Root.Children.Add(side);
             StackPanel sp = new StackPanel(); side.Child = sp;
             StackPanel lights = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(16, 16, 0, 20) }; sp.Children.Add(lights);
-            lights.Children.Add(Light("#FF5F57", "Fechar", "\uE711", delegate { Close(); }));
-            lights.Children.Add(Light("#FEBC2E", "Minimizar", "\uE738", delegate { WindowState = WindowState.Minimized; }));
+            lights.Children.Add(quit = Light("#FF5F57", "\uE711", delegate { Close(); }));
+            lights.Children.Add(min = Light("#FEBC2E", "\uE738", delegate { WindowState = WindowState.Minimized; }));
             for (int i = 0; i < Sections.GetLength(0); i++)
             {
                 int n = i; StackPanel row = new StackPanel { Orientation = Orientation.Horizontal };
                 TextBlock g = Ui.Glyph(Sections[i, 1], 13); g.HorizontalAlignment = HorizontalAlignment.Center;
                 row.Children.Add(new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(6), Background = Ui.Brush(Sections[i, 2]), Child = g, Margin = new Thickness(0, 0, 9, 0) });
-                row.Children.Add(Ui.Text(Sections[i, 0], 13, false));
-                RadioButton b = new RadioButton { Content = row, Style = (Style)res["nav"], GroupName = "nav" }; Say(b, Sections[i, 0]);
+                TextBlock t = Ui.Text("", 13, false); navText.Add(t); row.Children.Add(t);
+                RadioButton b = new RadioButton { Content = row, Style = (Style)res["nav"], GroupName = "nav" };
                 b.Checked += delegate { Select(n); }; nav.Add(b); sp.Children.Add(b);
             }
 
@@ -77,11 +77,11 @@ namespace MyDockGlass
         }
 
         static void Say(DependencyObject o, string s) { System.Windows.Automation.AutomationProperties.SetName(o, s); }
-        FrameworkElement Light(string color, string name, string glyph, Action act)
+        Button Light(string color, string glyph, Action act)
         {
             TextBlock g = new TextBlock { Text = glyph, FontFamily = Ui.Glyphs, FontSize = 7, FontWeight = FontWeights.Bold, Foreground = Ui.Brush("#99000000"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-            Button b = new Button { Style = (Style)res["light"], Background = Ui.Brush(color), Content = g, ToolTip = name, Margin = new Thickness(0, 0, 8, 0) };
-            Say(b, name); b.Click += delegate { act(); }; return b;
+            Button b = new Button { Style = (Style)res["light"], Background = Ui.Brush(color), Content = g, Margin = new Thickness(0, 0, 8, 0) };
+            b.Click += delegate { act(); }; return b;
         }
 
         // ---------------------------------------------------------------- blocos de montagem
@@ -138,18 +138,37 @@ namespace MyDockGlass
         // ---------------------------------------------------------------- paginas
         public void Go(int n) { nav[n].IsChecked = true; }
         void Select(int n) { if (n == section) return; section = n; scroll.ScrollToTop(); Refill(); }
+        void Relabel()
+        {
+            L.Tag(this); Title = L.T("Ajustes do MyDockGlass"); quit.ToolTip = L.T("Fechar"); Say(quit, L.T("Fechar")); min.ToolTip = L.T("Minimizar"); Say(min, L.T("Minimizar"));
+            for (int i = 0; i < nav.Count; i++) { navText[i].Text = L.T(Sections[i, 0]); Say(nav[i], navText[i].Text); }
+        }
+        // Lista de idiomas em um menu. Os nomes ficam no proprio idioma, para qualquer pessoa achar o seu.
+        Button LangButton()
+        {
+            string now = Cfg.Get("lang", "auto"); bool auto = Array.IndexOf(L.Codes, now) < 0; Button b = null;
+            b = Push((auto ? L.T("Automático") + " · " : "") + L.Name + "  ▾", delegate
+            {
+                ContextMenu m = Ui.Menu(); Ui.Item(m, L.T("Automático (idioma do Windows)"), delegate { SetLang("auto"); }, auto); Ui.Sep(m);
+                for (int i = 0; i < L.Codes.Length; i++) { string c = L.Codes[i]; Ui.Item(m, L.Names[i], delegate { SetLang(c); }, c == now); }
+                m.PlacementTarget = b; m.Placement = PlacementMode.Bottom; m.VerticalOffset = 4; m.IsOpen = true; LangMenu = m;
+            });
+            Say(b, L.T("Idioma") + ": " + L.Name); return b;
+        }
+        public ContextMenu LangMenu;
+        public void SetLang(string code) { Do(delegate { Cfg.Set("lang", code); Program.Relabel(); }); Refill(); }
         void Refill()
         {
-            page.Children.Clear(); title.Text = Sections[section, 0];
+            Relabel(); page.Children.Clear(); title.Text = L.T(Sections[section, 0]);
             if (section == 0)
             {
                 Card(null);
-                Range("Tamanho dos ícones", "size", 50, 32, 80, 2, v => v.ToString("0") + " px");
-                Range("Zoom ao passar o mouse", "mag", 1.75, 1, 2.5, .05, v => v <= 1 ? "Desligado" : v.ToString("0.00") + "×");
-                Card("Comportamento");
-                Choice("Ocultar o Dock", "hide", "smart", new[] { "Automático", "Sempre", "Nunca" }, new[] { "smart", "always", "never" });
-                Switch("Prévias das janelas", "Mostra a janela ao vivo quando o mouse para em um app aberto.", "previews", true, null);
-                Note("No automático, o Dock se esconde quando uma janela encosta nele. Leve o mouse até a borda de baixo da tela para chamá-lo.");
+                Range(L.T("Tamanho dos ícones"), "size", 50, 32, 80, 2, v => v.ToString("0") + " px");
+                Range(L.T("Zoom ao passar o mouse"), "mag", 1.75, 1, 2.5, .05, v => v <= 1 ? L.T("Desligado") : v.ToString("0.00") + "×");
+                Card(L.T("Comportamento"));
+                Choice(L.T("Ocultar o Dock"), "hide", "smart", new[] { L.T("Automático"), L.T("Sempre"), L.T("Nunca") }, new[] { "smart", "always", "never" });
+                Switch(L.T("Prévias das janelas"), L.T("Mostra a janela ao vivo quando o mouse para em um app aberto."), "previews", true, null);
+                Note(L.T("No automático, o Dock se esconde quando uma janela encosta nele. Leve o mouse até a borda de baixo da tela para chamá-lo."));
             }
             else if (section == 1)
             {
@@ -157,42 +176,42 @@ namespace MyDockGlass
                 for (int i = 0; i < pins.Count; i++)
                 {
                     DockItem it = pins[i]; StackPanel p = new StackPanel { Orientation = Orientation.Horizontal };
-                    p.Children.Add(Small("\uE70E", "Mover " + it.Name + " para a esquerda", i > 0, delegate { Program.Dock.MovePin(it, -1); }));
-                    p.Children.Add(Small("\uE70D", "Mover " + it.Name + " para a direita", i < pins.Count - 1, delegate { Program.Dock.MovePin(it, 1); }));
-                    p.Children.Add(Small("\uE711", "Remover " + it.Name + " do Dock", true, delegate { Program.Dock.Unpin(it); }));
+                    p.Children.Add(Small("\uE70E", L.T("Mover {0} para a esquerda", it.Name), i > 0, delegate { Program.Dock.MovePin(it, -1); }));
+                    p.Children.Add(Small("\uE70D", L.T("Mover {0} para a direita", it.Name), i < pins.Count - 1, delegate { Program.Dock.MovePin(it, 1); }));
+                    p.Children.Add(Small("\uE711", L.T("Remover {0} do Dock", it.Name), true, delegate { Program.Dock.Unpin(it); }));
                     Image im = new Image { Source = it.Img.Source, Width = 30, Height = 30, Margin = new Thickness(0, 0, 11, 0) }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.HighQuality);
                     Row(it.Name, null, p).Children.Insert(1, im);
                 }
-                if (pins.Count == 0) Row("Nenhum app fixado", null, null);
-                Note("Para adicionar, abra a grade de apps, clique com o botão direito em um app e escolha “Adicionar ao Dock”. Também dá para arrastar um programa ou uma pasta até o Dock.");
+                if (pins.Count == 0) Row(L.T("Nenhum app fixado"), null, null);
+                Note(L.T("Para adicionar, abra a grade de apps, clique com o botão direito em um app e escolha “Adicionar ao Dock”. Também dá para arrastar um programa ou uma pasta até o Dock."));
             }
             else if (section == 2)
             {
                 Card(null);
-                Switch("Ícones em blocos arredondados", "Deixa todos os ícones com o mesmo formato.", "tiles", true, delegate { Program.Dock.Reload(true); Program.Pad.Reset(); });
-                Switch("Ferramentas do sistema na grade de apps", "Mostra também utilitários internos do Windows e apps que você ocultou. A busca sempre encontra todos.", "allapps", false, delegate { Program.Pad.Fill(); });
-                Switch("Fundo de vidro", "Usa as cores do papel de parede, desfocadas. Desligado, o fundo fica cinza.", "blur", true, delegate { Program.Dock.Reload(false); });
+                Switch(L.T("Ícones em blocos arredondados"), L.T("Deixa todos os ícones com o mesmo formato."), "tiles", true, delegate { Program.Dock.Reload(true); Program.Pad.Reset(); });
+                Switch(L.T("Ferramentas do sistema na grade de apps"), L.T("Mostra também utilitários internos do Windows e apps que você ocultou. A busca sempre encontra todos."), "allapps", false, delegate { Program.Pad.Fill(); });
+                Switch(L.T("Fundo de vidro"), L.T("Usa as cores do papel de parede, desfocadas. Desligado, o fundo fica cinza."), "blur", true, delegate { Program.Dock.Reload(false); });
             }
             else if (section == 3)
             {
-                Card("Barra superior");
-                Switch("Mostrar a barra superior", null, "topbar", true, Program.ShowBar);
-                Switch("Uso de CPU e memória", null, "stats", true, null);
-                Card("Barra de tarefas do Windows");
-                Switch("Esconder a barra do Windows", "Ela volta quando você desliga esta opção ou encerra o MyDockGlass.", "hidetaskbar", false, delegate { Taskbar.Apply(); Program.Dock.Reload(false); });
+                Card(L.T("Barra superior"));
+                Switch(L.T("Mostrar a barra superior"), null, "topbar", true, Program.ShowBar);
+                Switch(L.T("Uso de CPU e memória"), null, "stats", true, null);
+                Card(L.T("Barra de tarefas do Windows"));
+                Switch(L.T("Esconder a barra do Windows"), L.T("Ela volta quando você desliga esta opção ou encerra o MyDockGlass."), "hidetaskbar", false, delegate { Taskbar.Apply(); Program.Dock.Reload(false); });
             }
             else
             {
-                Card(null);
-                Switch("Abrir com o Windows no lugar da barra", "Ao ligar o computador, o MyDockGlass já aparece e a barra convencional fica escondida.", Program.Replacing, delegate(bool v) { Program.Replace(v); Dispatcher.BeginInvoke(new Action(Refill)); });
-                Switch("Iniciar com o Windows", "Só abre o MyDockGlass, sem mexer na barra convencional.", Program.AutoStart, delegate(bool v) { Program.AutoStart = v; Dispatcher.BeginInvoke(new Action(Refill)); });
-                Row("Restaurar ajustes de fábrica", "Mantém os apps fixados e as pastas da grade de apps.", Push("Restaurar…", delegate
+                Card(null); Row(L.T("Idioma"), null, LangButton());
+                Switch(L.T("Abrir com o Windows no lugar da barra"), L.T("Ao ligar o computador, o MyDockGlass já aparece e a barra convencional fica escondida."), Program.Replacing, delegate(bool v) { Program.Replace(v); Dispatcher.BeginInvoke(new Action(Refill)); });
+                Switch(L.T("Iniciar com o Windows"), L.T("Só abre o MyDockGlass, sem mexer na barra convencional."), Program.AutoStart, delegate(bool v) { Program.AutoStart = v; Dispatcher.BeginInvoke(new Action(Refill)); });
+                Row(L.T("Restaurar ajustes de fábrica"), L.T("Mantém o idioma, os apps fixados e as pastas da grade de apps."), Push(L.T("Restaurar…"), delegate
                 {
-                    if (MessageBox.Show(this, "Voltar todos os ajustes ao padrão? Os apps fixados continuam no Dock.", "MyDockGlass", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+                    if (MessageBox.Show(this, L.T("Voltar todos os ajustes ao padrão? Os apps fixados continuam no Dock."), "MyDockGlass", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
                     Do(delegate { Cfg.Reset(); Taskbar.Apply(); Program.Dock.Reload(true); Program.ShowBar(); Program.Pad.Reset(); }); Refill();
                 }));
-                Row("Encerrar o MyDockGlass", "Fecha o Dock e devolve a barra do Windows.", Push("Encerrar", Program.Quit));
-                Note("Versão " + System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3));
+                Row(L.T("Encerrar o MyDockGlass"), L.T("Fecha o Dock e devolve a barra do Windows."), Push(L.T("Encerrar"), Program.Quit));
+                Note(L.T("Versão {0}", System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3)));
             }
         }
         void Note(string s) { TextBlock t = Ui.Text(s, 11.5, false); t.Foreground = Ui.Brush("#A6A6AD"); t.TextWrapping = TextWrapping.Wrap; t.Margin = new Thickness(5, 9, 5, 0); page.Children.Add(t); }
@@ -209,7 +228,7 @@ namespace MyDockGlass
             foreach (object c in LogicalTreeHelper.GetChildren(o)) { DependencyObject d = c as DependencyObject; if (d == null) continue; yield return d; foreach (DependencyObject x in Walk(d)) yield return x; }
         }
 
-        const string Xaml = @"
+        public const string Xaml = @"
 <ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
   <Style x:Key='focus'><Setter Property='Control.Template'><Setter.Value><ControlTemplate><Border BorderBrush='#0A84FF' BorderThickness='2' CornerRadius='8' Margin='-3'/></ControlTemplate></Setter.Value></Setter></Style>
   <Style x:Key='nav' TargetType='RadioButton'>

@@ -149,12 +149,15 @@ namespace MyDockGlass
 
         public static readonly IntPtr TOPMOST = new IntPtr(-1);
 
+        // Com a grade ou um painel aberto, o Windows ainda passaria o foco para o Dock no clique: a grade fecharia e o mesmo clique a abriria de novo.
+        static IntPtr KeepFocus(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled) { if (msg != 0x21) return IntPtr.Zero; handled = true; return new IntPtr(3); } // WM_MOUSEACTIVATE -> MA_NOACTIVATE
         public static void MakeOverlay(Window w, bool noActivate)
         {
             IntPtr h = new WindowInteropHelper(w).Handle;
             long ex = GetWindowLongPtr(h, -20).ToInt64() | 0x80;      // TOOLWINDOW: fora do Alt+Tab
             if (noActivate) ex |= 0x08000000;                         // NOACTIVATE: nao rouba o foco
             SetWindowLongPtr(h, -20, new IntPtr(ex));
+            if (noActivate) HwndSource.FromHwnd(h).AddHook(KeepFocus);
         }
         public static void Blur(IntPtr h, bool on, uint abgr)
         {
@@ -247,8 +250,8 @@ namespace MyDockGlass
         public static event Action Changed;
         public static void Notify() { if (Changed != null) Changed(); }
         public static void Set(string k, string v) { map[k] = v; Save(); Notify(); }
-        // Volta ao padrao, mas mantem os apps fixados e o estado original da barra do Windows.
-        public static void Reset() { foreach (string k in map.Keys.Where(x => x != "taskbarOriginal").ToList()) map.Remove(k); Save(); Notify(); }
+        // Volta ao padrao, mas mantem o idioma, os apps fixados e o estado original da barra do Windows.
+        public static void Reset() { foreach (string k in map.Keys.Where(x => x != "taskbarOriginal" && x != "lang").ToList()) map.Remove(k); Save(); Notify(); }
         public static void Set(string k, bool v) { Set(k, v ? "1" : "0"); }
     }
 
@@ -607,7 +610,7 @@ namespace MyDockGlass
 
         static ResourceDictionary res;
         static ResourceDictionary Res { get { return res ?? (res = (ResourceDictionary)XamlReader.Parse(Xaml)); } }
-        public static ContextMenu Menu() { return new ContextMenu { Style = (Style)Res["menu"] }; }
+        public static ContextMenu Menu() { ContextMenu m = new ContextMenu { Style = (Style)Res["menu"] }; L.Tag(m); return m; }
         public static MenuItem Item(ItemsControl parent, string text, Action act) { return Item(parent, text, act, false); }
         public static MenuItem Item(ItemsControl parent, string text, Action act, bool check)
         {
@@ -728,13 +731,15 @@ namespace MyDockGlass
             if (!on && Bar != null) { Bar.Close(); Bar = null; }
         }
 
+        public static void Relabel() { L.Load(); if (Dock != null) Dock.Relabel(); if (Bar != null) Bar.Relabel(); if (Pad != null) Pad.Relabel(); if (Flyout.Current != null) Flyout.Current.Leave(null); }
+
         [STAThread]
         public static int Main(string[] args)
         {
             if (args.Length > 0 && args[0] == "--instalar") { try { return InstallNow(); } catch (Exception ex) { Log(ex); return 1; } }
             bool swapped = args.Length > 1 && args[0] == "--trocar";
             if (swapped) try { Process.GetProcessById(int.Parse(args[1])).WaitForExit(15000); } catch (ArgumentException) { } // ja saiu
-            Cfg.Load();
+            Cfg.Load(); L.Load();
             Application app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             if (args.Length >= 2 && args[0] == "--render")
             {
@@ -756,7 +761,7 @@ namespace MyDockGlass
                 Dock = new DockWindow(); Dock.Show();
                 ShowBar();
                 Pad = new AppGrid();
-                if (args.Length >= 2 && args[0] == "--demo") { if (args.Length < 3) SelfTest.Demo(args[1]); else if (args[2] == "pastas") SelfTest.DemoFolders(args[1]); else if (args[2] == "inicio") SelfTest.DemoStart(); else SelfTest.DemoSettings(args[1]); }
+                if (args.Length >= 2 && args[0] == "--demo") { if (args.Length < 3) SelfTest.Demo(args[1]); else if (args[2] == "pastas") SelfTest.DemoFolders(args[1]); else if (args[2] == "paineis") SelfTest.DemoPanels(args[1]); else if (args[2] == "idiomas") SelfTest.DemoLangs(args[1]); else if (args[2] == "cliques") SelfTest.DemoClicks(args[1]); else if (args[2] == "inicio") SelfTest.DemoStart(); else SelfTest.DemoSettings(args[1]); }
                 if (swapped) SettingsWindow.Open().Go(4);
             };
             app.SessionEnding += delegate { ending = true; Taskbar.EndSession(); };
